@@ -173,10 +173,10 @@ Estructura obligatoria de las {n} escenas:
 
 Reglas:
 - Español neutro, frases cortas, cero relleno.
-- "narra" es lo que dice la voz: 18 a 26 palabras por escena, máximo 2 frases.
+- "narra" es lo que dice la voz: entre 14 y 20 palabras por escena, máximo 2 frases.
 - "texto" es el rótulo grande en pantalla: máximo 5 palabras, en MAYÚSCULAS, sin punto final.
 - "key" es la parte de "texto" que se resalta: 1 a 3 palabras y debe estar dentro de "texto".
-- No inventes datos falsos si el tema es real; si no estás seguro, cuenta lo que se sabe.
+- Si no conoces los nombres, fechas o lugares reales del caso, NO los inventes: di "un hombre", "una ciudad", "hace años". Nunca inventes un dato que suene verificable.
 - No pongas el nombre del canal ni frases de relleno tipo "suscríbete".
 
 Devuelve SOLO este JSON, sin explicación:
@@ -237,6 +237,8 @@ def make_plan(tema, script, fmt, seconds):
         return plan_from_script(script)
     import llm
     n = 6 if seconds <= 45 else 7
+    if seconds <= 32:
+        n = 5
     prompt = _PLAN_PROMPT.format(seconds=seconds, tema=tema, fmt_label=FORMATS[fmt]["label"],
                                  hint=FORMATS[fmt]["hint"], n=n, n2=n - 1)
     print("  Guion: pidiéndole la historia a la IA…", flush=True)
