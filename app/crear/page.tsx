@@ -6,7 +6,7 @@ import PhonePreview, { type Layout } from "@/components/PhonePreview";
 import { useBrand } from "@/lib/useBrand";
 import { ASPECT_VERT, DEFAULT_CAM, DEFAULT_CROP, aspectCam, boxH, isSplit, parseEmbed, round2, toSeconds, type Box } from "@/lib/embed";
 
-type Src = "twitch" | "kick" | "archivo" | "transform";
+type Src = "youtube" | "twitch" | "kick" | "archivo" | "transform";
 const LAYOUTS: [Layout, string][] = [["crop", "Vertical"], ["casa", "La Casa (reality)"], ["split_eq", "Dividido"], ["duo", "Dos personas"], ["blur", "Fondo difuminado"]];
 const PROPS: [Layout, string][] = [["split", "Cara grande"], ["split_eq", "Equilibrado"], ["split_game", "Juego grande"]];
 const FX_DEFAULT: Record<string, string> = { bleep: "auto", loudnorm: "auto", zoom: "auto", slowmo: "auto", tighten: "auto" };
@@ -29,10 +29,11 @@ const TYPE_HELP: Record<string, string> = {
   gta6: "GTA 6: prioriza la primera reacción, los descubrimientos, tiroteos, persecuciones, explosiones y bugs graciosos. Clips de ~25 s.",
   gta_rp: "GTA Roleplay: prioriza el diálogo y la actuación (escenas graciosas o tensas con remate). Clips de ~40 s.",
 };
-const PH: Record<Src, string> = { twitch: "https://www.twitch.tv/videos/…", kick: "https://kick.com/…/videos/…", archivo: "https://… (YouTube o enlace directo .mp4)", transform: "https://…/video.mp4 (opcional si ya subiste un archivo)" };
+const PH: Record<Src, string> = { youtube: "https://www.youtube.com/watch?v=… o /live/… o /shorts/…", twitch: "https://www.twitch.tv/videos/…", kick: "https://kick.com/…/videos/…", archivo: "https://… (YouTube o enlace directo .mp4)", transform: "https://…/video.mp4 (opcional si ya subiste un archivo)" };
 
 export default function Crear() {
-  const [src, setSrc] = useState<Src>("twitch");
+  const [src, setSrc] = useState<Src>("youtube");
+  const [analyzeOnly, setAnalyzeOnly] = useState(false); // YouTube/Archivo: transcripción + momentos, sin crear clips
   const [url, setUrl] = useState("");
   const [transformFile, setTransformFile] = useState<File | null>(null); // Modo Transformar: video subido
   const [originalOn, setOriginalOn] = useState(true); // Modo Original (anti-penalización), activo por defecto
@@ -159,6 +160,34 @@ export default function Crear() {
     const clipper = name.trim();
     try { if (clipper) localStorage.setItem("cf_clipper", clipper); } catch {}
 
+    // ---- Solo analizar: transcripción + momentos, SIN crear clips -----------------
+    if (analyzeOnly && src !== "transform") {
+      if (!links.length) { setMsg({ ok: false, text: "Pega el link del video primero." }); return; }
+      if (links.length > 1) { setMsg({ ok: false, text: "Para analizar, pega un solo link." }); return; }
+      setBusy(true); setMsg(null);
+      try {
+        const res = await fetch("/api/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "analyze", url: links[0],
+            range_from: from || null, range_to: to || null,
+            clip_seconds: Number(secs), clips: Number(count), quality,
+            layout, content_type: ctype, game: ctype === "juego" ? game.trim() : "",
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data.demo) { setMsg({ ok: true, text: data.message }); setBusy(false); return; }
+        if (!res.ok) { setMsg({ ok: false, text: data.error ?? "No se pudo analizar el video." }); setBusy(false); return; }
+        window.location.href = `/analizar?src=${data.source_id}`;
+        return;
+      } catch {
+        setMsg({ ok: false, text: "No se pudo conectar con el servidor." });
+        setBusy(false);
+        return;
+      }
+    }
+
     // ---- Modo Transformar (Anti-Penalización) ----------------------------------
     if (src === "transform") {
       if (!transformFile && !url.trim()) {
@@ -256,9 +285,9 @@ export default function Crear() {
         {/* IZQUIERDA: fuente */}
         <form className="card" onSubmit={submit}>
           <h3 style={{ fontSize: 13, color: "var(--muted)", letterSpacing: ".08em", marginBottom: 16 }}>VIDEO ORIGINAL</h3>
-          <div className="tabs3" style={{ flexWrap: "wrap" }}>{tab("kick", "KICK")}{tab("twitch", "Twitch")}{tab("archivo", "Archivo")}{tab("transform", "✨ Transformar")}</div>
+          <div className="tabs3" style={{ flexWrap: "wrap" }}>{tab("youtube", "YouTube")}{tab("twitch", "Twitch")}{tab("kick", "KICK")}{tab("archivo", "Archivo")}{tab("transform", "✨ Transformar")}</div>
           <label style={{ textAlign: "center", textTransform: "none", fontSize: 15, color: "var(--text)", fontWeight: 600 }}>
-            {src === "transform" ? "Link directo .mp4 (opcional)" : src === "archivo" ? "Pega el link del video" : "Pegá el link del stream"}
+            {src === "transform" ? "Link directo .mp4 (opcional)" : src === "youtube" ? "Pega el link del video, live o short" : src === "archivo" ? "Pega el link del video" : "Pegá el link del stream"}
           </label>
           <div className="pasterow">
             {multi
@@ -267,7 +296,7 @@ export default function Crear() {
             <button type="button" className="btn ghost sm" onClick={paste}>Pegar</button>
           </div>
           <small style={{ display: "block", textAlign: "center", color: "var(--muted)", margin: "8px 0 16px" }}>
-            Ejemplo: twitch.tv/videos/123456789, un clip o un link de YouTube ·{" "}
+            Ejemplo: YouTube (video, live o short), Twitch, Kick, un clip o un .mp4 ·{" "}
             <a href="#" onClick={(e) => { e.preventDefault(); setMulti(!multi); }} style={{ color: "var(--cyan)" }}>{multi ? "un solo link" : "varios links a la vez"}</a>
             {links.length > 1 && ` · ${links.length} links (se procesan en cola con los mismos ajustes)`}
           </small>
@@ -394,8 +423,19 @@ export default function Crear() {
               <small style={{ display: "block", color: "var(--muted)", marginTop: 6 }}>Así saldrá: encuadre, gancho, logo y subtítulos. Si algo no te gusta, cambia el encuadre o la plantilla y pídela otra vez.</small>
             </div>
           )}
+          {src !== "transform" && (
+            <label style={{ display: "flex", gap: 9, alignItems: "flex-start", textTransform: "none", fontSize: 13, color: "var(--text)", margin: "4px 0 0", cursor: "pointer" }}>
+              <input type="checkbox" checked={analyzeOnly} onChange={(e) => setAnalyzeOnly(e.target.checked)} style={{ width: "auto", marginTop: 2 }} />
+              <span>
+                <b>Solo analizar (sin crear clips)</b>
+                <small style={{ display: "block", color: "var(--muted)", marginTop: 2 }}>
+                  Te da la transcripción, los momentos, hook, título y hashtags. La “Cantidad” es el máximo de momentos.
+                </small>
+              </span>
+            </label>
+          )}
           <button className="btn" style={{ width: "100%", marginTop: 10 }} disabled={busy}>
-            {busy ? "Procesando…" : src === "transform" ? "✨ Transformar y blindar para Facebook" : links.length > 1 ? `Importar ${links.length} links y generar clips` : "Importar link y generar clips"}
+            {busy ? "Procesando…" : src === "transform" ? "✨ Transformar y blindar para Facebook" : analyzeOnly ? "🔎 Analizar y ver momentos" : links.length > 1 ? `Importar ${links.length} links y generar clips` : "Importar link y generar clips"}
           </button>
           {msg && <div className={`banner ${msg.ok ? "ok" : ""}`} style={{ marginTop: 14, marginBottom: 0 }}>{msg.text}</div>}
 

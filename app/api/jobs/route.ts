@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   const file = fileVal && typeof fileVal !== "string" && typeof (fileVal as File).arrayBuffer === "function"
     ? (fileVal as File) : null;
 
-  if (!["vod_url", "live", "transform", "text_to_video"].includes(kind)) {
+  if (!["vod_url", "live", "transform", "text_to_video", "analyze"].includes(kind)) {
     return NextResponse.json({ error: "Tipo de trabajo no válido" }, { status: 400 });
   }
 
@@ -119,6 +119,7 @@ export async function POST(req: Request) {
     layout: finalLayout,   // el worker también lo lee del payload, no solo de la columna sources.layout
   };
   if (kind === "transform") options.original = originalOn;
+  if (kind === "analyze") options.analyze = true;
   if (kind === "text_to_video") Object.assign(options, { prompt: promptIA, style: styleIA, music: musicIA });
   Object.assign(safe, options);
 
@@ -166,7 +167,7 @@ export async function POST(req: Request) {
   }
 
   const row: Record<string, unknown> = {
-    kind,
+    kind: kind === "analyze" ? "vod_url" : kind,
     url: finalUrl.trim() || null,
     range_from,
     range_to,
@@ -187,8 +188,9 @@ export async function POST(req: Request) {
   const { data: source, error } = ins;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const jobType: "download" | "record" | "transform" | "text_to_video" =
-    kind === "text_to_video" ? "text_to_video"
+  const jobType: "download" | "record" | "transform" | "text_to_video" | "analyze" =
+    kind === "analyze" ? "analyze"
+    : kind === "text_to_video" ? "text_to_video"
     : kind === "transform" ? "transform"
     : kind === "live" ? "record" : "download";
   const payload = kind === "text_to_video"

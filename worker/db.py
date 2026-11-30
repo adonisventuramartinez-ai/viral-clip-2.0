@@ -36,7 +36,7 @@ def requeue_stale(hours=3):
 _queue_cols_ok = True   # pasa a False si jobs aún no tiene priority/run_after (migración 0008)
 
 
-def claim_job(types=("download", "record", "clip", "transform", "text_to_video", "search", "format")):
+def claim_job(types=("download", "record", "clip", "transform", "text_to_video", "search", "format", "analyze")):
     """Toma el trabajo más urgente: primero prioridad alta, luego el más antiguo; salta los que esperan un reintento."""
     global _queue_cols_ok
     res = None

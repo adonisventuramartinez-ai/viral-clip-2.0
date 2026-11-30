@@ -489,6 +489,101 @@ def process(job):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def process_analyze(job):
+    """Solo analiza: descarga, transcribe y guarda los momentos candidatos SIN renderizar clips."""
+    sid = job["source_id"]
+    src = db.get_source(sid) or {}
+    payload = job.get("payload") or {}
+    n_moments = int(payload.get("clips", 10))
+    quality = payload.get("quality", "1080p")
+    opts = {**(src.get("options") or {}), **{k: v for k, v in payload.items() if v is not None}}
+    prof = profiles.get(opts.get("content_type"), opts.get("game"))
+    game = opts.get("game") or prof.get("game")
+    secs = profiles.resolve_secs(payload.get("clip_seconds"), prof)
+    print(f"  Análisis: {prof['label']}" + (f" · juego: {game}" if game else "") + f" · hasta {n_moments} momento(s)", flush=True)
+
+    def alive():
+        if not db.source_exists(sid):
+            raise Cancelled()
+
+    work = config.WORK_DIR / sid
+    work.mkdir(parents=True, exist_ok=True)
+    st = logx.Stages()
+    try:
+        if int(job.get("attempts") or 1) > 1:   # reintento: limpiar lo que dejó el intento anterior
+            db.reset_source_outputs(sid)
+        st.begin("descarga")
+        db.set_source(sid, status="downloading", error=None)
+        video, title, offset = download(src["url"], work, quality, src.get("range_from"), src.get("range_to"))
+        alive()
+        db.set_source(sid, title=title, status="transcribing")
+        st.begin("transcripción")
+        segments, words = transcribe(video, work)
+        if not segments:
+            raise RuntimeError("No se detectó voz en el video")
+        db.save_transcript(sid, [{**s, "start": s["start"] + offset, "end": s["end"] + offset} for s in segments])
+
+        alive()
+        st.begin("análisis")
+        db.set_source(sid, status="analyzing")
+        ai_segments = segments
+        try:
+            dur_v = segments[-1]["end"]
+            levels = energy.audio_levels(video)
+            loud = energy.loud_from_levels(levels)
+            motion = energy.motion_seconds(video) if prof["bonus"].get("motion") else set()
+            chat = energy.chat_seconds(src["url"], work, offset, dur_v)
+            extra, labels = detect_signals(video, prof, words, levels, chat)
+            n_hot = energy.annotate(segments, loud, chat, motion, extra=extra, labels=labels)
+            print(f"  Pistas: {len(loud)} s con volumen alto, {len(motion)} s de acción en pantalla, {n_hot} frase(s) marcada(s)", flush=True)
+            if prof.get("action"):
+                ai_segments = energy.add_action_markers(segments, loud, motion, chat, extra=extra, labels=labels)
+        except Exception as e:  # noqa: BLE001  (las pistas son un extra: nunca deben tumbar el análisis)
+            print(f"  Pistas: no pude calcularlas ({type(e).__name__}: {e})", flush=True)
+
+        chosen, rejected = find_moments(ai_segments, n_moments, secs, words=words, profile=prof, game=game,
+                                        video=video, known_texts=[])
+        db.save_rejected(sid, rejected)
+        if not chosen:
+            raise RuntimeError("La IA no encontró momentos en este video")
+
+        moments = [{
+            "start": round(float(m["start"]) + offset, 2),
+            "end": round(float(m["end"]) + offset, 2),
+            "score": int(m.get("score", 0)),
+            "title": str(m.get("title", ""))[:80],
+            "hook": str(m.get("hook", ""))[:70],
+            "reason": str(m.get("reason", ""))[:300],
+            "description": str(m.get("description", ""))[:300],
+            "hashtags": [str(t) for t in (m.get("hashtags") or [])][:8],
+        } for m in sorted(chosen, key=lambda x: x["start"])]
+
+        prev = (db.get_source(sid) or {}).get("progress")
+        progress = dict(prev) if isinstance(prev, dict) else {}
+        progress["analysis"] = {
+            "version": 1,
+            "url": src.get("url"),
+            "title": title,
+            "duration": round(float(segments[-1]["end"]) + offset, 1),
+            "segments": len(segments),
+            "content_type": prof.get("label"),
+            "clip_seconds": secs,
+            "moments": moments,
+            "rejected": [{"title": r.get("title"), "score": r.get("score"), "reason": r.get("reason")} for r in rejected[:10]],
+            "analyzed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        db.set_source(sid, status="done", error=None, progress=progress)
+        db.finish_job(job["id"], ok=True)
+        print(f"Análisis listo: {len(moments)} momento(s) · {st.summary()}", flush=True)
+    except Cancelled:
+        print(f"  fuente {sid} quitada desde la web, cancelo.", flush=True)
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        fail(job, e, source_id=sid)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def fail(job, exc, source_id=None):
     jobq.fail(job, exc, source_id)
 
@@ -503,6 +598,8 @@ def handle(job):
             process_transform(job)
         elif job["type"] == "text_to_video":
             ai_video.process_text_to_video(job)
+        elif job["type"] == "analyze":
+            process_analyze(job)
         elif job["type"] == "search":
             import search
             search.process(job)
