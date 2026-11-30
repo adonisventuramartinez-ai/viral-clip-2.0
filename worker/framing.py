@@ -12,9 +12,14 @@ Devuelve claves de cámara [(segundo, izquierda)] donde izquierda va de 0 a 1 (0
 """
 import statistics
 import subprocess
+import threading
 from pathlib import Path
 
 import config as _cfg
+
+# El detector YuNet es uno solo para todo el proceso y no es seguro entre hilos: en el directo, el hilo
+# del clip y el bucle de grabación lo usaban a la vez y OpenCV reventaba con "buf.shape" (encuadre al centro).
+_DET_LOCK = threading.Lock()
 
 SAMPLE_FPS = _cfg.CLIP_CAM_FPS        # muestras por segundo para seguir la cámara
 DET_W = _cfg.CLIP_CAM_DET_W          # ancho al que se reduce el cuadro para buscar caras
@@ -110,10 +115,12 @@ def _raw_boxes(gray, min_frac=None):
     if det[0] == "yn":
         import cv2
         detector = det[1]
-        detector.setInputSize((w, h))
-        # YuNet espera BGR; el cuadro se lee en gris para el análisis de boca, lo convertimos aquí no más.
-        bgr = cv2.cvtColor(np.ascontiguousarray(gray), cv2.COLOR_GRAY2BGR)
-        _, faces = detector.detect(bgr)
+        # YuNet guarda el tamaño de entrada en el propio objeto: dos hilos con tamaños distintos se pisan.
+        with _DET_LOCK:
+            detector.setInputSize((w, h))
+            # YuNet espera BGR; el cuadro se lee en gris para el análisis de boca, lo convertimos aquí no más.
+            bgr = cv2.cvtColor(np.ascontiguousarray(gray), cv2.COLOR_GRAY2BGR)
+            _, faces = detector.detect(bgr)
         if faces is None:
             return []
         return [(float(f[0]), float(f[1]), float(f[2]), float(f[3])) for f in faces if float(f[14]) >= 0.5]
