@@ -105,7 +105,7 @@ export async function POST(req: Request) {
   const musicIA = get("music") === true || get("music") === "true" || get("music") === "1" || get("music") === "on";
 
   // Shorts contados: el guion lo escribe la IA en el worker a partir del tema (o se usa el que pegues).
-  const STORY_FORMATS = ["misterio", "historia", "ciencia", "dinero"];
+  const STORY_FORMATS = ["misterio", "historia", "ciencia", "dinero", "3d"];
   const storyFormat = STORY_FORMATS.includes(String(get("format") ?? "")) ? String(get("format")) : "misterio";
   const storyTema = kind === "story_video" ? String(get("tema") ?? "").trim().slice(0, 300) : "";
   const storyGuion = kind === "story_video" ? String(get("guion") ?? "").trim().slice(0, 4000) : "";

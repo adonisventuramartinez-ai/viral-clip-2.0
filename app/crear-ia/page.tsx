@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-type Fmt = "misterio" | "historia" | "ciencia" | "dinero";
+type Fmt = "misterio" | "historia" | "ciencia" | "dinero" | "3d";
 
 const FORMATS: { id: Fmt; emoji: string; name: string; desc: string; color: string; grad: string }[] = [
   {
@@ -24,6 +24,11 @@ const FORMATS: { id: Fmt; emoji: string; name: string; desc: string; color: stri
     desc: "Ricos, quiebras y cifras reales. Mejor RPM y público mayor.",
     color: "#ffd15c", grad: "linear-gradient(160deg,#3a301c,#070707)",
   },
+  {
+    id: "3d", emoji: "🧊", name: "3D",
+    desc: "Objetos 3D de verdad girando y acercándose: monedas, cerebro, átomo, planeta o teléfono según lo que cuentes.",
+    color: "#ac7eff", grad: "linear-gradient(160deg,#2c1e4c,#05030a)",
+  },
 ];
 
 const TEMAS: Record<Fmt, string> = {
@@ -31,6 +36,7 @@ const TEMAS: Record<Fmt, string> = {
   historia: "El estafador que vendió la Torre Eiffel dos veces",
   ciencia: "Qué pasa en tu cuerpo si dejas de dormir 7 días",
   dinero: "El millonario que quebró en 24 horas por una sola firma",
+  "3d": "Cómo funciona un teléfono por dentro, explicado en 3D",
 };
 
 const GUIONES: { fmt: Fmt; title: string; guion: string }[] = [
@@ -53,6 +59,11 @@ const GUIONES: { fmt: Fmt; title: string; guion: string }[] = [
     fmt: "dinero", title: "Quebró con 3 millones",
     guion:
       "Un hombre ganó tres millones de dólares en un año. Al año siguiente no tenía ni para el alquiler. Se llamaba Marcus y vendía cursos de inversión. El dinero entraba tan rápido que empezó a gastarlo antes de que llegara. Compró dos carros, una casa y un yate que casi no usaba. Cuando las ventas bajaron, no tenía ahorros: todo estaba en cuotas. Vendió la casa para pagar el yate. Vendió el yate para pagar los carros. En seis meses debía más de lo que había ganado. Hoy da charlas sobre finanzas y repite una frase: el dinero que no guardas, no es tuyo. ¿Tú guardas o gastas primero?",
+  },
+  {
+    fmt: "3d", title: "Tu teléfono por dentro",
+    guion:
+      "Tu teléfono cabe en una mano, pero por dentro parece una ciudad pequeña. La pantalla no emite una sola imagen: enciende millones de puntos de colores diminutos. Cada punto se llama píxel y cambia de color miles de veces por segundo. Debajo está la batería, que guarda energía química y la suelta poco a poco. El chip es el cerebro: mide lo mismo que una uña y hace miles de millones de cuentas por segundo. La antena manda y recibe ondas invisibles que viajan a la velocidad de la luz. Y todo eso funciona con menos energía que una bombilla vieja. Ahora mira tu teléfono: acabas de ver lo que casi nadie ve.",
   },
 ];
 

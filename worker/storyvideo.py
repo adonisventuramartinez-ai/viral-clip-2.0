@@ -1,7 +1,8 @@
 """Shorts contados: tema -> guion con gancho -> voz -> escenas -> subtítulos (1080x1920).
 
-Cuatro formatos virales: misterio, historia (papel), ciencia y dinero.
-Todo local: edge-tts para la voz, Pillow para las escenas y ffmpeg para el montaje.
+Cinco formatos virales: misterio, historia (papel), ciencia, dinero y 3D.
+Todo local: edge-tts para la voz, Pillow para las escenas (o el motor 3D propio en
+three_d.py) y ffmpeg para el montaje.
 El guion lo escribe la IA con la estructura GANCHO -> CONTEXTO -> DESARROLLO -> GIRO -> CIERRE.
 """
 import asyncio
@@ -19,6 +20,11 @@ import config
 import db
 import jobq
 import logx
+
+try:                     # motor 3D propio (numpy + OpenCV); opcional
+    import three_d
+except Exception:        # noqa: BLE001
+    three_d = None
 
 W, H, FPS = 1080, 1920, 30
 PAUSE = 0.18                     # respiro entre escenas (segundos)
@@ -88,6 +94,18 @@ FORMATS = {
         "accent_bg": False,
         "kicker_color": (196, 170, 120),
         "hashtags": ["#dinero", "#negocios", "#finanzaspersonales"],
+    },
+    "3d": {
+        "label": "3D",
+        "kicker": "EN 3D",
+        "hint": "explicación visual de un objeto, invento, lugar o fenómeno, contada con escenas 3D en movimiento",
+        "bg": ((26, 18, 44), (3, 2, 7)),
+        "text": (240, 243, 255),
+        "key": (172, 126, 255),
+        "accent": (172, 126, 255),
+        "accent_bg": False,
+        "kicker_color": (178, 160, 222),
+        "hashtags": ["#3d", "#datoscuriosos", "#explicacion"],
     },
 }
 
@@ -213,6 +231,27 @@ def _parse_plan(text):
     return {"title": str(d.get("title") or "").strip()[:100], "scenes": clean, "hashtags": tags}
 
 
+_STOP = {
+    "que", "con", "por", "para", "los", "las", "del", "una", "uno", "unos", "unas", "este", "esta",
+    "esto", "estos", "estas", "como", "pero", "sus", "mas", "muy", "sin", "sobre", "entre", "cuando",
+    "donde", "porque", "todo", "toda", "todos", "todas", "hay", "era", "fue", "son", "ser", "esta",
+    "estan", "tiene", "tienen", "hace", "hacen", "puede", "pueden", "solo", "aun", "tambien", "cada",
+    "desde", "hasta", "ahora", "entonces", "despues", "antes", "mismo", "misma", "otra", "otro",
+    "nada", "algo", "alguien", "nadie", "cosa", "cosas", "vez", "veces", "aqui", "alli", "asi",
+}
+
+
+def _key_words(text, n=4):
+    """Palabras con peso del texto (sin muletillas), en el orden en que aparecen."""
+    words = [w for w in re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+", str(text))]
+    out = []
+    for w in words:
+        lw = w.lower()
+        if len(lw) > 2 and lw not in _STOP:
+            out.append(w)
+    return out[:n]
+
+
 def plan_from_script(script):
     """Guion escrito a mano: se corta por frases y se arman las escenas."""
     chunks = _es_lines(script, 170)
@@ -222,9 +261,12 @@ def plan_from_script(script):
         chunks = [" ".join(chunks[i:i + size]) for i in range(0, len(chunks), size)]
     scenes = []
     for c in chunks:
-        words = [w for w in re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+", c) if len(w) > 2]
-        texto = " ".join(words[:5]).upper() or "HISTORIA REAL"
-        scenes.append({"texto": texto, "key": "", "narra": c})
+        words = _key_words(c, 3)
+        if len(words) < 2:
+            words = [w for w in re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+", c) if len(w) > 2][:3]
+        texto = " ".join(words).upper() or "HISTORIA REAL"
+        key = words[0].upper() if words else ""
+        scenes.append({"texto": texto, "key": key, "narra": c})
     first = " ".join(script.split())[:100]
     return {"title": first, "scenes": scenes[:MAX_SCENES], "hashtags": []}
 
@@ -570,6 +612,11 @@ def build(plan, fmt, voice, work, st=None, alive=None):
     scenes = plan["scenes"]
     words_all, segs, audio = [], [], []
     cursor = 0.0
+    kind_3d = None
+    if fmt == "3d" and three_d is not None:
+        blob = " ".join([plan.get("title", "")] + [f"{s['texto']} {s['narra']}" for s in scenes])
+        kind_3d = three_d.pick_object(blob)
+        print(f"  Escena 3D: {kind_3d}", flush=True)
     for i, sc in enumerate(scenes):
         alive()
         mp3 = work / f"voz_{i}.mp3"
@@ -577,9 +624,15 @@ def build(plan, fmt, voice, work, st=None, alive=None):
         d = _dur(mp3) or max(1.5, len(sc["narra"].split()) / 2.6)
         for w in words:
             words_all.append({"w": w["w"], "start": cursor + w["start"], "end": cursor + w["end"]})
-        img = _scene_image(sc, fmt, i, len(scenes), work / f"escena_{i}.jpg")
-        _kenburns(img, work / f"seg_{i}.mp4", d, zoom_in=(i % 2 == 0))
-        segs.append(work / f"seg_{i}.mp4")
+        if fmt == "3d" and three_d is not None:
+            kind = kind_3d or three_d.pick_object(sc.get("texto", ""), sc.get("narra", ""))
+            seg = work / f"seg_{i}.mp4"
+            three_d.render_segment(seg, d, kind=kind, fmt="3d", index=i, total=len(scenes))
+        else:
+            img = _scene_image(sc, fmt, i, len(scenes), work / f"escena_{i}.jpg")
+            seg = work / f"seg_{i}.mp4"
+            _kenburns(img, seg, d, zoom_in=(i % 2 == 0))
+        segs.append(seg)
         audio.append(mp3)
         cursor += d
         print(f"    escena {i + 1}/{len(scenes)}: {d:.1f}s · {sc['texto'][:34]}", flush=True)
