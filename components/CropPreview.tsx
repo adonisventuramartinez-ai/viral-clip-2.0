@@ -25,15 +25,17 @@ export function Region({ e, box, still = false }: { e: Embed; box: Box; still?: 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** Video completo con un recuadro que se arrastra y se agranda desde la esquina (mantiene la proporción `aspect`). */
-export default function CropPreview({ embed, box, aspect, onChange }: { embed: Embed; box: Box; aspect: number; onChange: (b: Box) => void }) {
+export default function CropPreview({ embed, box, aspect, onChange, onCommit }: { embed: Embed; box: Box; aspect: number; onChange: (b: Box) => void; onCommit?: (b: Box) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ mode: "move" | "resize"; sx: number; sy: number; start: Box } | null>(null);
+  const last = useRef<Box>(box);
 
   const down = (mode: "move" | "resize") => (ev: React.PointerEvent) => {
     ev.preventDefault();
     ev.stopPropagation();
     (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
     drag.current = { mode, sx: ev.clientX, sy: ev.clientY, start: box };
+    last.current = box;
   };
   const move = (ev: React.PointerEvent) => {
     const d = drag.current;
@@ -43,14 +45,18 @@ export default function CropPreview({ embed, box, aspect, onChange }: { embed: E
     const dx = ((ev.clientX - d.sx) / r.width) * 100;
     const dy = ((ev.clientY - d.sy) / r.height) * 100;
     if (d.mode === "move") {
-      onChange({ ...d.start, x: clamp(d.start.x + dx, 0, 100 - d.start.w), y: clamp(d.start.y + dy, 0, 100 - d.start.h) });
+      last.current = { ...d.start, x: clamp(d.start.x + dx, 0, 100 - d.start.w), y: clamp(d.start.y + dy, 0, 100 - d.start.h) };
     } else {
       const maxW = Math.min(100 - d.start.x, ((100 - d.start.y) * 9 * aspect) / 16);
       const w = clamp(d.start.w + dx, 8, Math.max(8, maxW));
-      onChange({ ...d.start, w, h: boxH(w, aspect) });
+      last.current = { ...d.start, w, h: boxH(w, aspect) };
     }
+    onChange(last.current);
   };
-  const up = () => { drag.current = null; };
+  const up = () => {
+    if (drag.current) onCommit?.(last.current);
+    drag.current = null;
+  };
 
   return (
     <div ref={ref} style={{ position: "relative", width: "100%", aspectRatio: "16 / 9", background: "#000", overflow: "hidden", userSelect: "none", touchAction: "none", borderRadius: 10 }}>

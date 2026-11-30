@@ -3,11 +3,16 @@ import { useCallback, useEffect, useState } from "react";
 import Ring from "@/components/Ring";
 import ClipCard from "@/components/ClipCard";
 import WatchChannels from "@/components/WatchChannels";
+import CropPreview from "@/components/CropPreview";
+import { ASPECT_VERT, DEFAULT_CROP, parseEmbed, round2, type Box } from "@/lib/embed";
 import { ACTIVE, fmtTime } from "@/lib/format";
 import type { Clip, LiveStep, Rejected } from "@/lib/types";
 
 type Progress = { recorded_sec?: number; transcribed_sec?: number; reviews?: number; clips?: number; reconnects?: number; state?: string; chat_msgs?: number; pending_now?: number };
-type Src = { id: string; title: string | null; url: string | null; status: string; error: string | null; progress: Progress | null };
+type Src = {
+  id: string; title: string | null; url: string | null; status: string; error: string | null;
+  progress: Progress | null; layout: string | null; custom_crop: Box | null;
+};
 
 function buildSteps(s: Src, clipCount: number): LiveStep[] {
   const p = s.progress ?? {};
@@ -35,6 +40,9 @@ export default function EnVivo() {
   const [tpls, setTpls] = useState<{ id: string; name: string }[]>([]);
   const [tpl, setTpl] = useState("");
   const [nowMsg, setNowMsg] = useState("");
+  const [cropBox, setCropBox] = useState<Box>(DEFAULT_CROP);
+  const [cropSaving, setCropSaving] = useState(false);
+  const [cropMsg, setCropMsg] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -77,6 +85,13 @@ export default function EnVivo() {
     document.addEventListener("visibilitychange", startPolling);
     return () => { if (t) clearInterval(t); document.removeEventListener("visibilitychange", startPolling); };
   }, [load]);
+
+  // El recuadro guardado manda; solo se vuelve a cargar si cambia en el servidor (no en cada poll).
+  const cropKey = JSON.stringify(source?.custom_crop ?? null);
+  useEffect(() => {
+    if (source) setCropBox(source.custom_crop ?? DEFAULT_CROP);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source?.id, cropKey]);
 
   async function start(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -137,8 +152,33 @@ export default function EnVivo() {
     setBusy(false);
   }
 
+  /** Guarda el recuadro 9:16 del directo. null = que la IA siga a la cara otra vez. */
+  async function saveCrop(box: Box | null) {
+    if (!source) return;
+    setCropSaving(true);
+    setCropMsg("");
+    try {
+      const r = await fetch("/api/live", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source_id: source.id, custom_crop: box ? round2(box) : null }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setCropMsg(j.error ?? "No se pudo guardar el encuadre");
+      else {
+        setCropMsg(box ? "Encuadre fijado ✅ Los próximos clips salen con ese recuadro." : "Encuadre automático ✅ La IA vuelve a seguir a la cara.");
+        await load();
+      }
+    } catch {
+      setCropMsg("No se pudo conectar con el servidor");
+    }
+    setCropSaving(false);
+  }
+
   const active = !!source && ACTIVE.includes(source.status);
   const p = source?.progress ?? {};
+  const cropEmbed = parseEmbed(source?.url ?? "");
+  const canCrop = !!source && active && (!source.layout || source.layout === "crop" || source.layout === "original");
 
   return (
     <>
@@ -254,6 +294,42 @@ export default function EnVivo() {
               {clips.map((c) => <ClipCard key={c.id} clip={c} />)}
             </div>
           </div>
+        </div>
+      )}
+
+      {canCrop && source && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <h3 style={{ fontSize: 15, marginBottom: 4 }}>🎯 Encuadre 9:16 del directo</h3>
+          <p className="sub" style={{ fontSize: 12, marginTop: 0 }}>
+            Arrastra el recuadro hacia donde están las personas y suéltalo. No se corta la grabación:
+            los clips que salgan de ahora en adelante usan ese encuadre.
+            {source.layout === "crop" && " Si el formato salía “La Casa”, al fijarlo los clips nuevos pasan a vertical 9:16."}
+          </p>
+          {cropEmbed.kind === "none" ? (
+            <small style={{ display: "block", color: "var(--muted)", margin: "10px 0" }}>
+              Este link (Kick) no se puede ver aquí, pero puedes centrar el recuadro o volver al automático con los botones.
+            </small>
+          ) : (
+            <CropPreview
+              embed={cropEmbed}
+              box={cropBox}
+              aspect={ASPECT_VERT}
+              onChange={setCropBox}
+              onCommit={(b) => saveCrop(b)}
+            />
+          )}
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            <button type="button" className="btn sm" disabled={cropSaving} onClick={() => saveCrop(cropBox)}>
+              {cropSaving ? "Guardando…" : "Fijar este encuadre"}
+            </button>
+            <button type="button" className="btn sm ghost" disabled={cropSaving} onClick={() => { setCropBox(DEFAULT_CROP); saveCrop(null); }}>
+              Seguir a la cara (auto)
+            </button>
+            <button type="button" className="btn sm ghost" disabled={cropSaving} onClick={() => { setCropBox(DEFAULT_CROP); saveCrop(DEFAULT_CROP); }}>
+              Centrar
+            </button>
+          </div>
+          {cropMsg && <small style={{ display: "block", marginTop: 8, color: "var(--muted)" }}>{cropMsg}</small>}
         </div>
       )}
 

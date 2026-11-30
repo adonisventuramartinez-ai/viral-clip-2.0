@@ -63,20 +63,30 @@ def render_original_live(win, t, out, work):
     dur = max(1.0, float(t["end"]) - float(t["mstart"]))
     # Recortar a 9:16 ANTES de escalar: "scale=increase" agrandaba cada cuadro a 3413x1920 para luego
     # recortar a 1080x1920 (6.5 M px por cuadro). Es el mismo encuadre con ~5x menos píxeles.
-    # Encuadre: sigue a la cara en vez de recortar siempre el centro (las cámaras de la casa cambian de persona).
-    xexpr = "(iw-ow)/2"
+    # Encuadre: si la web fijó un recuadro, se usa ese; si no, sigue a la cara
+    # (las cámaras de la casa cambian de persona).
+    sw = sh = 0
     try:
         p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                             "stream=width,height", "-of", "csv=p=0", str(win)],
                            capture_output=True, text=True, timeout=30)
         sw, sh = (int(float(v)) for v in re.findall(r"\d+", p.stdout.strip())[:2])
-        keys = framing.camera_keys(win, ss, dur, sw, sh, 9 / 16)
-        if keys:
-            xexpr = framing.x_expression(keys)
-    except Exception as e:  # noqa: BLE001 (sin caras fiables, recorte central de siempre)
-        print(f"  Encuadre: centro ({type(e).__name__}: {str(e)[:90]})", flush=True)
-    boxes = ("crop=round(min(iw\\,ih*9/16)/2)*2:round(min(ih\\,iw*16/9)/2)*2:"
-             f"x='{xexpr}':y='(ih-oh)/2'")
+    except Exception:  # noqa: BLE001 (sin medidas, se intenta el recorte central)
+        pass
+    manual = t.get("custom_crop")
+    if manual and sw > 1 and sh > 1:
+        boxes = _render._box_filter(sw, sh, manual)
+        print("  Encuadre: recuadro manual de la web", flush=True)
+    else:
+        xexpr = "(iw-ow)/2"
+        try:
+            keys = framing.camera_keys(win, ss, dur, sw, sh, 9 / 16)
+            if keys:
+                xexpr = framing.x_expression(keys)
+        except Exception as e:  # noqa: BLE001 (sin caras fiables, recorte central de siempre)
+            print(f"  Encuadre: centro ({type(e).__name__}: {str(e)[:90]})", flush=True)
+        boxes = ("crop=round(min(iw\\,ih*9/16)/2)*2:round(min(ih\\,iw*16/9)/2)*2:"
+                 f"x='{xexpr}':y='(ih-oh)/2'")
     vf = f"{boxes},scale={original.W}:{original.H}:flags=lanczos,setsar=1,fps={original.FPS}"
     cap = original.size_cap(dur)
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{ss:.3f}", "-i", str(win)]
@@ -580,11 +590,19 @@ def process_live(job):
             live_hook = hooks.best_hook(m.get("hook"), m["title"], rel_words, mstart - base, end - base)
         except Exception:  # noqa: BLE001
             live_hook = m.get("hook") or m["title"]
+        # El recuadro se puede mover desde la web mientras el directo sigue:
+        # se lee otra vez la fuente para que cada clip nuevo use el encuadre actual.
+        try:
+            fresh = db.get_source(sid) or {}
+        except Exception:  # noqa: BLE001 (si falla la lectura, uso el del inicio)
+            fresh = {}
+        fresh_crop = fresh.get("custom_crop", custom_crop)
+        fresh_layout, fresh_original = choose_live_layout(prof, fresh.get("layout") or opts.get("layout"), fresh_crop)
         clip_queue.put({
             "cid": cid, "cov": cov, "base": base, "mstart": mstart, "end": end,
             "m": m, "words": rel_words, "all_words": all_words_snapshot,
-            "custom_crop": custom_crop, "layout": clip_layout, "brand": st.get("brand"),
-            "original_style": original_style,
+            "custom_crop": fresh_crop, "layout": fresh_layout, "brand": st.get("brand"),
+            "original_style": fresh_original,
             "hook": live_hook, "profile": prof, "opts": {**opts, "live_fast": True},
             "user_id": src.get("user_id"), "command": command,
         })
