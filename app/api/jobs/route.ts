@@ -36,12 +36,22 @@ export async function POST(req: Request) {
   const file = fileVal && typeof fileVal !== "string" && typeof (fileVal as File).arrayBuffer === "function"
     ? (fileVal as File) : null;
 
-  if (!["vod_url", "live", "transform", "text_to_video", "analyze"].includes(kind)) {
+  if (!["vod_url", "live", "transform", "text_to_video", "story_video", "analyze"].includes(kind)) {
     return NextResponse.json({ error: "Tipo de trabajo no válido" }, { status: 400 });
   }
 
   // --- Validación de la entrada -------------------------------------------------
-  if (kind === "text_to_video") {
+  if (kind === "story_video") {
+    const temaRaw = get("tema");
+    const tema = typeof temaRaw === "string" ? temaRaw.trim() : "";
+    const guionRaw = get("guion");
+    const guion = typeof guionRaw === "string" ? guionRaw.trim() : "";
+    if (tema.length < 4 && guion.length < 20) {
+      return NextResponse.json({ error: "Escribe de qué va el short o pega un guion." }, { status: 400 });
+    }
+    if (tema.length > 300) return NextResponse.json({ error: "El tema es muy largo (máximo 300 caracteres)." }, { status: 400 });
+    if (guion.length > 4000) return NextResponse.json({ error: "El guion es muy largo (máximo 4000 caracteres)." }, { status: 400 });
+  } else if (kind === "text_to_video") {
     const promptRaw = get("prompt");
     const prompt = typeof promptRaw === "string" ? promptRaw.trim() : "";
     if (prompt.length < 5 || prompt.length > 600) {
@@ -94,6 +104,14 @@ export async function POST(req: Request) {
   const styleIA = IA_STYLES.includes(String(get("style") ?? "")) ? String(get("style")) : "realista";
   const musicIA = get("music") === true || get("music") === "true" || get("music") === "1" || get("music") === "on";
 
+  // Shorts contados: el guion lo escribe la IA en el worker a partir del tema (o se usa el que pegues).
+  const STORY_FORMATS = ["misterio", "historia", "ciencia", "dinero"];
+  const storyFormat = STORY_FORMATS.includes(String(get("format") ?? "")) ? String(get("format")) : "misterio";
+  const storyTema = kind === "story_video" ? String(get("tema") ?? "").trim().slice(0, 300) : "";
+  const storyGuion = kind === "story_video" ? String(get("guion") ?? "").trim().slice(0, 4000) : "";
+  const storyVoice = ["hombre", "mujer"].includes(String(get("voice") ?? "")) ? String(get("voice")) : "hombre";
+  const storySeconds = Math.min(75, Math.max(25, Number(get("seconds")) || 45));
+
   const num = (v: unknown, d: number, lo: number, hi: number) => {
     const n = Number(v);
     return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d;
@@ -112,7 +130,7 @@ export async function POST(req: Request) {
   const safeTpl = typeof brand_template === "string" && /^[a-z0-9-]{1,40}$/.test(brand_template) ? brand_template : null;
   const originalOn = !(get("original") === "0" || get("original") === false);
   const safeLayout = ["crop", "casa", "split", "split_eq", "split_game", "blur", "duo", "original"].includes(String(layout)) ? String(layout) : "crop";
-  const finalLayout = kind === "transform" || kind === "text_to_video" ? "crop" : safeLayout;
+  const finalLayout = kind === "transform" || kind === "text_to_video" || kind === "story_video" ? "crop" : safeLayout;
   const options: Record<string, unknown> = {
     content_type: safeType, game: safeGame, progress_bar: progress_bar === true || progress_bar === "true" || progress_bar === "1",
     brand_template: safeTpl, bleep: tri(bleep), loudnorm: tri(loudnorm), zoom: tri(zoom), slowmo: tri(slowmo), tighten: tri(tighten),
@@ -121,6 +139,9 @@ export async function POST(req: Request) {
   if (kind === "transform") options.original = originalOn;
   if (kind === "analyze") options.analyze = true;
   if (kind === "text_to_video") Object.assign(options, { prompt: promptIA, style: styleIA, music: musicIA });
+  if (kind === "story_video") Object.assign(options, {
+    story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds,
+  });
   Object.assign(safe, options);
 
   const db = serverClient();
@@ -167,7 +188,7 @@ export async function POST(req: Request) {
   }
 
   const row: Record<string, unknown> = {
-    kind: kind === "analyze" ? "vod_url" : kind,
+    kind: kind === "analyze" ? "vod_url" : kind === "story_video" ? "text_to_video" : kind,
     url: finalUrl.trim() || null,
     range_from,
     range_to,
@@ -181,6 +202,8 @@ export async function POST(req: Request) {
     row.title = title || null;
   } else if (kind === "text_to_video") {
     row.title = promptIA.slice(0, 100);
+  } else if (kind === "story_video") {
+    row.title = (storyTema || storyGuion).slice(0, 100);
   }
   // Si aún no corriste 0005_calidad.sql no existe la columna "options": se reintenta sin ella.
   let ins = await db.from("sources").insert({ ...row, options }).select("id").single();
@@ -190,10 +213,12 @@ export async function POST(req: Request) {
 
   const jobType: "download" | "record" | "transform" | "text_to_video" | "analyze" =
     kind === "analyze" ? "analyze"
-    : kind === "text_to_video" ? "text_to_video"
+    : kind === "text_to_video" || kind === "story_video" ? "text_to_video"
     : kind === "transform" ? "transform"
     : kind === "live" ? "record" : "download";
-  const payload = kind === "text_to_video"
+  const payload = kind === "story_video"
+    ? { story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds }
+    : kind === "text_to_video"
     ? { prompt: promptIA, style: styleIA, music: musicIA, text_to_video: true, clips: 4, clip_seconds: 15, total_seconds: 60, brand_template: safeTpl }
     : kind === "transform" ? { ...safe, transform: true, upload_path: storedPath, title }
     : safe;

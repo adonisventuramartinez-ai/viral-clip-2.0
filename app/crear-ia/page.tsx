@@ -1,35 +1,107 @@
 "use client";
 import { useState } from "react";
 
-const STYLES: [string, string][] = [
-  ["realista", "Realista · cinematográfico"],
-  ["anime", "Anime · ilustrado"],
-  ["cyberpunk", "Cyberpunk · neón"],
-  ["cartoon", "Cartoon · colorido"],
-  ["3d", "3D ·render animado"],
+type Fmt = "misterio" | "historia" | "ciencia" | "dinero";
+
+const FORMATS: { id: Fmt; emoji: string; name: string; desc: string; color: string; grad: string }[] = [
+  {
+    id: "misterio", emoji: "🕯️", name: "Misterio",
+    desc: "Casos reales, tono oscuro y un giro que deja helado. El que más rápido pega en canales nuevos.",
+    color: "#ffd84d", grad: "linear-gradient(160deg,#26313c,#080b10)",
+  },
+  {
+    id: "historia", emoji: "📜", name: "Historia",
+    desc: "Hechos increíbles contados como un cuento, con recortes de papel y detalles reales.",
+    color: "#e0b054", grad: "linear-gradient(160deg,#f2e6cb,#c2a97e)",
+  },
+  {
+    id: "ciencia", emoji: "🧬", name: "Ciencia",
+    desc: "«¿Qué pasaría si…?» explicado paso a paso. Fácil de escribir y muy compartible.",
+    color: "#39e6ff", grad: "linear-gradient(160deg,#153458,#04070e)",
+  },
+  {
+    id: "dinero", emoji: "💰", name: "Dinero",
+    desc: "Ricos, quiebras y cifras reales. Mejor RPM y público mayor.",
+    color: "#ffd15c", grad: "linear-gradient(160deg,#3a301c,#070707)",
+  },
 ];
 
+const TEMAS: Record<Fmt, string> = {
+  misterio: "El hombre que llamó a su casa desde su propio entierro",
+  historia: "El estafador que vendió la Torre Eiffel dos veces",
+  ciencia: "Qué pasa en tu cuerpo si dejas de dormir 7 días",
+  dinero: "El millonario que quebró en 24 horas por una sola firma",
+};
+
+const GUIONES: { fmt: Fmt; title: string; guion: string }[] = [
+  {
+    fmt: "misterio", title: "La llamada de las 3 AM",
+    guion:
+      "A las 3 de la mañana, Rosa contestó el teléfono y escuchó la voz de su hijo. El problema: su hijo llevaba cuatro horas muerto. La policía revisó la llamada y venía de un teléfono enterrado con él. Nadie supo explicarlo. Los técnicos dijeron que era imposible: la línea estaba cortada desde el entierro. Rosa guardó el teléfono en un cajón y nunca volvió a contestar. Tres años después, el mismo número volvió a sonar. Esta vez, desde su propia casa. Si te pasara, ¿contestarías?",
+  },
+  {
+    fmt: "historia", title: "Vendió la Torre Eiffel dos veces",
+    guion:
+      "En 1925, un estafador vendió la Torre Eiffel. Dos veces. Victor Lustig leyó que mantener la torre costaba una fortuna y tuvo una idea. Falsificó documentos oficiales y citó a cinco magnates del metal en el hotel más lujoso de París. Les dijo que el gobierno la vendería en secreto para evitar el escándalo. André Poisson pagó una fortuna en efectivo y sobornos. Lustig huyó a Viena con el dinero. Pero un mes después volvió y la vendió otra vez. La segunda víctima estaba tan avergonzada que nunca llamó a la policía. Lustig terminó sus días en Alcatraz. Nunca subestimes a un hombre con un buen traje y una mala idea.",
+  },
+  {
+    fmt: "ciencia", title: "7 días sin dormir",
+    guion:
+      "Si dejas de dormir siete días, tu cuerpo empieza a apagarse por partes. El día uno solo estás cansado. El día dos tu cuerpo baja las defensas y empiezas a ver cosas que no están. El día tres tu cerebro deja de formar recuerdos: vives en presente, sin pasado inmediato. El día cuatro aparecen temblores, sudor frío y latidos irregulares. El día cinco tu sistema inmune falla y una gripe normal se vuelve peligrosa. Ningún ser humano ha aguantado más de once días sin dormir, y no fue por voluntad: fue un récord médico. Dormir no es perder el tiempo. Es la única forma que tiene tu cerebro de limpiarse.",
+  },
+  {
+    fmt: "dinero", title: "Quebró con 3 millones",
+    guion:
+      "Un hombre ganó tres millones de dólares en un año. Al año siguiente no tenía ni para el alquiler. Se llamaba Marcus y vendía cursos de inversión. El dinero entraba tan rápido que empezó a gastarlo antes de que llegara. Compró dos carros, una casa y un yate que casi no usaba. Cuando las ventas bajaron, no tenía ahorros: todo estaba en cuotas. Vendió la casa para pagar el yate. Vendió el yate para pagar los carros. En seis meses debía más de lo que había ganado. Hoy da charlas sobre finanzas y repite una frase: el dinero que no guardas, no es tuyo. ¿Tú guardas o gastas primero?",
+  },
+];
+
+const PLANTILLA = `GANCHO (0-3 s): una frase que detenga el scroll.
+Ej. «Este hombre vendió la Torre Eiffel… dos veces.»
+
+CONTEXTO (3-8 s): quién, dónde y cuándo.
+Ej. «París, 1925. Victor Lustig era un estafador con buen traje.»
+
+DESARROLLO (8-35 s): los hechos, uno por escena, con un detalle real.
+Ej. «Falsificó documentos oficiales y citó a cinco magnates del metal.»
+
+GIRO (35-45 s): la revelación que nadie esperaba.
+Ej. «Pero un mes después volvió… y la vendió otra vez.»
+
+CIERRE (45-50 s): una pregunta o frase que provoque comentar.
+Ej. «¿Tú caerías?»`;
+
 export default function CrearIA() {
-  const [prompt, setPrompt] = useState("");
-  const [style, setStyle] = useState("realista");
-  const [music, setMusic] = useState(true);
+  const [fmt, setFmt] = useState<Fmt>("misterio");
+  const [tema, setTema] = useState("");
+  const [guion, setGuion] = useState("");
+  const [voice, setVoice] = useState("hombre");
+  const [seconds, setSeconds] = useState(45);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
+  // Modo antiguo (video generado 100% con IA)
+  const [promptIA, setPromptIA] = useState("");
+  const [styleIA, setStyleIA] = useState("realista");
+  const [busyIA, setBusyIA] = useState(false);
+  const [msgIA, setMsgIA] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function crear(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const text = prompt.trim();
-    if (text.length < 5) { setMsg({ ok: false, text: "Escribe una descripción de al menos 5 caracteres." }); return; }
+    if (tema.trim().length < 4 && guion.trim().length < 20) {
+      setMsg({ ok: false, text: "Escribe el tema o pega un guion." });
+      return;
+    }
     setBusy(true); setMsg(null);
     try {
       const res = await fetch("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "text_to_video", prompt: text, style, music }),
+        body: JSON.stringify({ kind: "story_video", tema, guion, format: fmt, voice, seconds }),
       });
       const data = await res.json().catch(() => ({}));
       if (data.demo) { setMsg({ ok: true, text: data.message }); setBusy(false); return; }
-      if (!res.ok) { setMsg({ ok: false, text: data.error ?? "No se pudo encolar el video." }); setBusy(false); return; }
+      if (!res.ok) { setMsg({ ok: false, text: data.error ?? "No se pudo encolar el short." }); setBusy(false); return; }
       window.location.href = "/biblioteca";
     } catch {
       setMsg({ ok: false, text: "No se pudo conectar con el servidor." });
@@ -37,57 +109,202 @@ export default function CrearIA() {
     }
   }
 
+  async function crearIA(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (promptIA.trim().length < 5) { setMsgIA({ ok: false, text: "Escribe una descripción de al menos 5 caracteres." }); return; }
+    setBusyIA(true); setMsgIA(null);
+    try {
+      const res = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "text_to_video", prompt: promptIA, style: styleIA, music: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.demo) { setMsgIA({ ok: true, text: data.message }); setBusyIA(false); return; }
+      if (!res.ok) { setMsgIA({ ok: false, text: data.error ?? "No se pudo encolar el video." }); setBusyIA(false); return; }
+      window.location.href = "/biblioteca";
+    } catch {
+      setMsgIA({ ok: false, text: "No se pudo conectar con el servidor." });
+      setBusyIA(false);
+    }
+  }
+
+  const activo = FORMATS.find((f) => f.id === fmt)!;
+
   return (
     <>
       <h1>Crear con IA</h1>
       <p className="sub">
-        Escribe una escena y el worker genera un video vertical de <b>60 segundos exactos</b> (9:16),
-        con subtítulos, logo y música opcional. Listo para Facebook, Reels o Shorts.
+        Elige un formato, escribe el tema (o pega el guion) y el worker arma el short vertical de{" "}
+        <b>1080×1920</b> con <b>gancho al inicio</b>, voz, escenas y subtítulos palabra por palabra.
       </p>
 
-      <form className="card" onSubmit={submit} style={{ maxWidth: 720 }}>
-        <label htmlFor="prompt">Descripción de la escena</label>
-        <textarea
-          id="prompt"
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Ej. Un gato montando en monopatín por una calle de Miami al atardecer, con palmeras y luces de neón"
-          rows={5}
-          maxLength={600}
-          required
+      {/* ---------------- 1. FORMATO ---------------- */}
+      <h2 style={{ fontSize: 16, margin: "4px 0 12px", color: "var(--muted)" }}>1 · Formato</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginBottom: 22 }}>
+        {FORMATS.map((f) => {
+          const on = f.id === fmt;
+          return (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFmt(f.id)}
+              style={{
+                textAlign: "left", cursor: "pointer", borderRadius: 14, padding: 14,
+                background: f.grad, color: f.id === "historia" ? "#22303c" : "#eef3fb",
+                border: on ? `2px solid ${f.color}` : "2px solid rgba(255,255,255,.10)",
+                boxShadow: on ? `0 0 0 3px ${f.color}22, 0 10px 26px #0008` : "0 6px 18px #0005",
+                minHeight: 132, transition: "all .18s ease", position: "relative",
+              }}
+            >
+              <div style={{ fontSize: 24 }}>{f.emoji}</div>
+              <div style={{ fontWeight: 800, fontSize: 16, margin: "4px 0 6px", color: on ? f.color : undefined }}>
+                {f.name}
+              </div>
+              <div style={{ fontSize: 11.5, lineHeight: 1.35, opacity: .8 }}>{f.desc}</div>
+              {on && (
+                <span style={{ position: "absolute", top: 10, right: 12, fontSize: 15, color: f.color }}>✓</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ---------------- 2. TEMA / GUION ---------------- */}
+      <form className="card" onSubmit={crear} style={{ maxWidth: 820 }}>
+        <h2 style={{ fontSize: 16, margin: "0 0 14px" }}>2 · De qué va el short</h2>
+
+        <label htmlFor="tema">Tema (una línea)</label>
+        <input
+          id="tema"
+          value={tema}
+          onChange={(e) => setTema(e.target.value)}
+          placeholder={`Ej. ${TEMAS[fmt]}`}
+          maxLength={300}
         />
         <small style={{ display: "block", color: "var(--muted)", marginTop: 6 }}>
-          {prompt.length}/600 · Sé concreto: quién, dónde y qué hace.
+          Con esto la IA escribe el guion completo: gancho, desarrollo, giro y cierre.
+        </small>
+
+        <label htmlFor="guion" style={{ marginTop: 18 }}>Guion propio (opcional)</label>
+        <textarea
+          id="guion"
+          value={guion}
+          onChange={(e) => setGuion(e.target.value)}
+          placeholder={`Pega aquí tu guion si ya lo tienes. Si lo dejas vacío, se usa el tema.\n\n${PLANTILLA}`}
+          rows={6}
+          maxLength={4000}
+        />
+        <small style={{ display: "block", color: "var(--muted)", marginTop: 6 }}>
+          {guion.length}/4000 · Si pegas un guion, se usa tal cual y se parte en escenas.
         </small>
 
         <div className="row" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 18 }}>
           <div>
-            <label htmlFor="style">Estilo visual</label>
-            <select id="style" value={style} onChange={(e) => setStyle(e.target.value)}>
-              {STYLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            <label htmlFor="voice">Voz</label>
+            <select id="voice" value={voice} onChange={(e) => setVoice(e.target.value)}>
+              <option value="hombre">Hombre · dominicana (Emilio)</option>
+              <option value="mujer">Mujer · dominicana (Ramona)</option>
             </select>
           </div>
           <div>
-            <label htmlFor="music">Audio</label>
-            <label htmlFor="music" style={{ display: "flex", gap: 8, alignItems: "center", textTransform: "none", fontWeight: 500 }}>
-              <input id="music" type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} style={{ width: "auto" }} />
-              Música de fondo (libre de regalías)
-            </label>
+            <label htmlFor="seconds">Duración</label>
+            <select id="seconds" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
+              <option value={30}>30 s</option>
+              <option value={45}>45 s</option>
+              <option value={60}>60 s</option>
+            </select>
           </div>
         </div>
 
-        <div style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 14, margin: "18px 0", lineHeight: 1.6, fontSize: 13, color: "var(--muted)" }}>
-          <b style={{ color: "var(--text)" }}>Cómo funciona (free tier):</b> se generan 4 escenas cortas con la
-          API de Hugging Face y se extienden a 15 s cada una con ffmpeg hasta completar 60 s. La primera vez
-          el modelo puede tardar en “despertar” (cold start); el worker reintenta automáticamente.
-          Necesitas <code>HF_TOKEN</code> en <code>worker/.env</code>.
+        <div style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 14, margin: "18px 0", lineHeight: 1.55, fontSize: 13, color: "var(--muted)" }}>
+          Se genera con <b style={{ color: "var(--text)" }}>{activo.emoji} {activo.name}</b>: voz edge-tts, escenas
+          dibujadas en el worker, zoom lento y subtítulos quemados. Todo local y gratis. Tarda 2–5 minutos.
         </div>
 
-        <button className="btn" disabled={busy}>
-          {busy ? "Generando… (puede tardar varios minutos)" : "✨ Crear video de 60 s"}
-        </button>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button className="btn" disabled={busy}>
+            {busy ? "Encolando…" : `🎬 Crear short de ${activo.name.toLowerCase()}`}
+          </button>
+          <button
+            type="button" className="btn ghost" disabled={!tema && !guion}
+            onClick={() => { setTema(""); setGuion(""); }}
+          >
+            Limpiar
+          </button>
+        </div>
         {msg && <div className={`banner ${msg.ok ? "ok" : ""}`} style={{ marginTop: 14, marginBottom: 0 }}>{msg.text}</div>}
       </form>
+
+      {/* ---------------- 3. GUIONES LISTOS ---------------- */}
+      <h2 style={{ fontSize: 16, margin: "28px 0 12px", color: "var(--muted)" }}>3 · Guiones listos (cópialos)</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 12 }}>
+        {GUIONES.map((g) => {
+          const f = FORMATS.find((x) => x.id === g.fmt)!;
+          return (
+            <div key={g.title} className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, color: f.color }}>
+                {f.emoji} {f.name.toUpperCase()}
+              </div>
+              <div style={{ fontWeight: 700 }}>{g.title}</div>
+              <div style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.45, flex: 1 }}>
+                &ldquo;{g.guion.slice(0, 130)}…&rdquo;
+              </div>
+              <button
+                type="button" className="btn ghost sm" style={{ alignSelf: "flex-start" }}
+                onClick={() => {
+                  setFmt(g.fmt); setGuion(g.guion);
+                  window.scrollTo({ top: 340, behavior: "smooth" });
+                }}
+              >
+                Usar este guion
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      <details className="card" style={{ marginTop: 16, padding: 18 }}>
+        <summary style={{ cursor: "pointer", fontWeight: 700 }}>
+          📋 Plantilla de guion con gancho (estructura que funciona)
+        </summary>
+        <pre style={{ whiteSpace: "pre-wrap", fontSize: 13, lineHeight: 1.6, color: "var(--muted)", marginTop: 14, fontFamily: "inherit" }}>
+{PLANTILLA}
+        </pre>
+        <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
+          Regla de oro: el <b style={{ color: "var(--text)" }}>gancho</b> tiene que funcionar sin contexto.
+          Si la primera frase no sorprende, no importa lo bueno que sea el resto.
+        </p>
+      </details>
+
+      {/* ---------------- modo antiguo ---------------- */}
+      <details className="card" style={{ marginTop: 16, padding: 18 }}>
+        <summary style={{ cursor: "pointer", fontWeight: 700 }}>
+          ✨ Modo antiguo: video generado 100% con IA (requiere HF_TOKEN)
+        </summary>
+        <form onSubmit={crearIA} style={{ marginTop: 16 }}>
+          <label htmlFor="promptIA">Descripción de la escena</label>
+          <textarea
+            id="promptIA" value={promptIA} onChange={(e) => setPromptIA(e.target.value)}
+            placeholder="Ej. Un gato montando en monopatín por una calle de Miami al atardecer"
+            rows={4} maxLength={600}
+          />
+          <div style={{ marginTop: 14, maxWidth: 260 }}>
+            <label htmlFor="styleIA">Estilo visual</label>
+            <select id="styleIA" value={styleIA} onChange={(e) => setStyleIA(e.target.value)}>
+              <option value="realista">Realista · cinematográfico</option>
+              <option value="anime">Anime · ilustrado</option>
+              <option value="cyberpunk">Cyberpunk · neón</option>
+              <option value="cartoon">Cartoon · colorido</option>
+              <option value="3d">3D · render animado</option>
+            </select>
+          </div>
+          <button className="btn ghost" style={{ marginTop: 16 }} disabled={busyIA}>
+            {busyIA ? "Generando…" : "Crear video de 60 s"}
+          </button>
+          {msgIA && <div className={`banner ${msgIA.ok ? "ok" : ""}`} style={{ marginTop: 14, marginBottom: 0 }}>{msgIA.text}</div>}
+        </form>
+      </details>
     </>
   );
 }
