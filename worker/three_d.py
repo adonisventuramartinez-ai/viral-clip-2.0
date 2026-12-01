@@ -15,6 +15,7 @@ import numpy as np
 W, H = 1080, 1920
 CW, CH = W, H              # lienzo interno (supersampling)
 FPS = 30
+ORBIT_SPEED = 0.78         # rad/s que gira la cámara (movimiento continuo entre escenas)
 FLOOR_Y = -1.05
 FOV = 42.0
 
@@ -166,15 +167,16 @@ def rot3(ax=0.0, ay=0.0, az=0.0):
 
 
 class Part:
-    __slots__ = ("verts", "faces", "color", "spec", "emit", "nfn", "xf")
+    __slots__ = ("verts", "faces", "color", "spec", "emit", "nfn", "xf", "prio")
 
-    def __init__(self, verts, faces, color, spec=0.4, emit=0.0, nfn=None, xf=None):
+    def __init__(self, verts, faces, color, spec=0.4, emit=0.0, nfn=None, xf=None, prio=0):
         self.verts = verts
         self.faces = faces
         self.color = np.array(color, np.float32)
         self.spec = spec
         self.emit = emit
         self.nfn = nfn
+        self.prio = prio
         self.xf = xf or (lambda t: (np.eye(3, dtype=np.float32), np.zeros(3, np.float32)))
 
 
@@ -205,12 +207,12 @@ def _obj_coins(t):
     for i, (y, r) in enumerate(((-0.95, 0.60), (-0.86, 0.58), (-0.77, 0.56))):
         v, f = cyl_mesh(r, 0.042, 40)
         parts.append(Part(v, f, (1.0, 0.79, 0.30), 0.75, 0.03,
-                          xf=_xf(rx=0.04 * i, rz=0.12 * i, ty=y, spin=0.25, axis="y")))
+                          xf=_xf(rx=0.04 * i, rz=0.12 * i, ty=y, spin=0.55, axis="y")))
     v, f = cyl_mesh(0.44, 0.048, 40)
     parts.append(Part(v, f, (1.0, 0.86, 0.44), 0.9, 0.05,
-                      xf=_xf(rx=1.30, tx=0.02, ty=0.05, spin=0.8, axis="y")))
+                      xf=_xf(rx=1.30, tx=0.02, ty=0.05, spin=1.1, axis="y")))
     parts.append(_sphere_part(0.12, (0.55, 0.40, 0.12), 0.3, 0.0, (0.0, 0.0, 0.0),
-                              rx=1.30, tx=0.02, ty=0.05, spin=0.8, axis="y"))
+                              rx=1.30, tx=0.02, ty=0.05, spin=1.1, axis="y"))
     return parts
 
 
@@ -220,7 +222,7 @@ def _obj_brain(t):
     specs = [(0.0, 0.10, 0.0, 0.60), (0.44, 0.22, 0.05, 0.34), (-0.46, 0.24, 0.0, 0.33),
              (0.16, 0.50, 0.10, 0.31), (-0.18, 0.46, -0.10, 0.30), (0.0, -0.24, 0.16, 0.33)]
     for i, (x, y, z, r) in enumerate(specs):
-        parts.append(_sphere_part(r, base, 0.35, 0.02, (x, y, z), spin=0.35, axis="y"))
+        parts.append(_sphere_part(r, base, 0.35, 0.02, (x, y, z), spin=0.55, axis="y"))
     v, f = cyl_mesh(0.13, 0.20, 24)
     parts.append(Part(v, f, (0.85, 0.50, 0.58), 0.3, 0.0, xf=_xf(tx=0.0, ty=-0.66)))
     return parts
@@ -231,41 +233,79 @@ def _obj_atom(t):
     for i, (rx, rz) in enumerate(((0.0, 0.0), (1.05, 0.45), (-1.05, -0.45))):
         v, f = torus_mesh(0.90, 0.022, 44, 10)
         parts.append(Part(v, f, (0.35, 0.88, 1.0), 0.7, 0.28,
-                          xf=_xf(rx=rx, rz=rz, spin=0.45, axis="y")))
+                          xf=_xf(rx=rx, rz=rz, spin=0.70, axis="y")))
     for i in range(3):
         a = i * 2.094
         parts.append(_sphere_part(0.075, (1.0, 0.96, 0.78), 0.4, 0.9,
                                   (math.cos(a) * 0.90, 0.0, math.sin(a) * 0.90),
-                                  spin=0.45, axis="y"))
+                                  spin=0.70, axis="y"))
     return parts
 
 
 def _obj_planet(t):
-    parts = [_sphere_part(0.72, (0.24, 0.52, 0.92), 0.35, 0.02, spin=0.25, axis="y")]
+    parts = [_sphere_part(0.72, (0.24, 0.52, 0.92), 0.35, 0.02, spin=0.45, axis="y")]
     v, f = torus_mesh(1.14, 0.022, 48, 10)
     parts.append(Part(v, f, (0.70, 0.82, 1.0), 0.5, 0.25, xf=_xf(rx=1.18, rz=0.18)))
     parts.append(_sphere_part(0.10, (0.92, 0.92, 0.96), 0.4, 0.15, (1.30, 0.55, 0.30)))
     return parts
 
 
+def _panel(w, h, x, y, z, color, spec=0.4, emit=0.35, xf=None):
+    """Rectángulo plano colocado en la cara frontal del teléfono (pantalla, iconos...)."""
+    v, f = quad_mesh(w, h, 0.0)
+    v = v + np.array([x, y, z], np.float32)
+    # capa fija por altura: la pantalla siempre encima del marco, los iconos encima de todo
+    return Part(v, f, color, spec, emit, xf=xf, prio=1000 + int(round(z * 10000)))
+
+
 def _obj_phone(t):
-    # siempre de cara a la cámara, con un vaivén de ±17°: la pantalla nunca se pierde
+    # gira sobre sí mismo para que se vea el canto y la cámara trasera (3D de verdad)
     base = _CAM_AZ
-    ry = base + 0.30 * math.sin(t * 0.95)
+    ry = base + 0.62 * math.sin(t * 0.60)
 
     def wobble(tt):
-        return (rot3(0.10 * math.sin(tt * 1.1), ry + 0.06 * math.sin(tt * 1.6), 0.04 * math.sin(tt * 1.7)),
-                np.array([0.0, 0.05 * math.sin(tt * 1.3), 0.0], np.float32))
+        return (rot3(0.08 * math.sin(tt * 1.1) + 0.05, ry + 0.06 * math.sin(tt * 1.6),
+                     0.04 * math.sin(tt * 1.7)),
+                np.array([0.0, 0.06 * math.sin(tt * 1.3), 0.0], np.float32))
+
+    def at(local, extra=None):
+        """Coloca una pieza en coordenadas del teléfono respetando su rotación."""
+        def f(tt):
+            rot, trans = wobble(tt)
+            r = rot if extra is None else rot @ extra
+            return r, trans + rot @ np.array(local, np.float32)
+        return f
 
     parts = []
-    v, f = superbox(0.52, 1.02, 0.07)
-    parts.append(Part(v, f, (0.42, 0.47, 0.58), 0.85, 0.0, xf=wobble))
-    v, f = quad_mesh(0.43, 0.92, 0.086)
-    parts.append(Part(v, f, (0.34, 0.76, 1.0), 0.3, 0.55, xf=wobble))
-    v, f = torus_mesh(0.23, 0.012, 32, 8)
-    parts.append(Part(v, f, (0.62, 0.70, 0.85), 0.6, 0.1,
-                      xf=lambda tt: (rot3(1.4, 0.0, 0.0) @ wobble(tt)[0],
-                                     wobble(tt)[1] + np.array([0.0, 0.84, 0.0], np.float32))))
+    v, f = superbox(0.52, 1.02, 0.075)
+    parts.append(Part(v, f, (0.30, 0.34, 0.44), 0.95, 0.0, xf=wobble))
+    # marco negro + pantalla
+    parts.append(_panel(0.475, 0.965, 0, 0, 0.080, (0.05, 0.06, 0.09), 0.5, 0.0, xf=wobble))
+    parts.append(_panel(0.440, 0.930, 0, 0, 0.086, (0.22, 0.62, 1.0), 0.35, 0.60, xf=wobble))
+    # interfaz: barra de estado, buscador, 9 iconos y dock
+    parts.append(_panel(0.400, 0.040, 0, 0.840, 0.092, (0.06, 0.10, 0.22), 0.3, 0.25, xf=wobble))
+    parts.append(_panel(0.340, 0.075, 0, 0.720, 0.092, (0.10, 0.16, 0.32), 0.3, 0.30, xf=wobble))
+    icols = [(1.0, 0.42, 0.35), (1.0, 0.78, 0.30), (0.35, 0.92, 0.55),
+             (0.35, 0.80, 1.0), (0.72, 0.45, 1.0), (1.0, 0.45, 0.80),
+             (0.40, 0.95, 0.90), (0.95, 0.95, 0.95), (0.60, 0.85, 0.45)]
+    for k, col in enumerate(icols):
+        cx = -0.26 + (k % 3) * 0.26
+        cy = 0.50 - (k // 3) * 0.24
+        parts.append(_panel(0.155, 0.155, cx, cy, 0.092, col, 0.4, 0.55, xf=wobble))
+    parts.append(_panel(0.380, 0.100, 0, -0.700, 0.092, (0.10, 0.15, 0.30), 0.3, 0.25, xf=wobble))
+    # cámara trasera (se ve cuando el teléfono gira)
+    v, f = cyl_mesh(0.17, 0.028, 28)
+    parts.append(Part(v, f, (0.16, 0.18, 0.24), 0.9, 0.0,
+                      xf=at((0.18, 0.62, -0.085), rot3(math.pi / 2, 0.0, 0.0))))
+    for dx, dy in ((-0.06, 0.04), (0.06, -0.04)):
+        v, f = uv_sphere(0.055)
+        parts.append(Part(v, f, (0.08, 0.10, 0.16), 1.0, 0.0,
+                          nfn=lambda p: _norm(p), xf=at((0.18 + dx, 0.62 + dy, -0.115))))
+    # botones laterales
+    v, f = superbox(0.012, 0.16, 0.030)
+    parts.append(Part(v, f, (0.55, 0.58, 0.70), 0.8, 0.0, xf=at((0.52, 0.35, 0.0))))
+    v, f = superbox(0.012, 0.10, 0.030)
+    parts.append(Part(v, f, (0.55, 0.58, 0.70), 0.8, 0.0, xf=at((0.52, 0.05, 0.0))))
     return parts
 
 
@@ -278,11 +318,11 @@ def _obj_headphone(t):
         if z > -0.15:
             keep.append(tri)
     parts.append(Part(v, np.array(keep, np.int32), (0.55, 0.58, 0.66), 0.8, 0.0,
-                      xf=_xf(spin=0.35, axis="y")))
+                      xf=_xf(spin=0.55, axis="y")))
     for sign, col in ((-1, (0.95, 0.35, 0.55)), (1, (0.30, 0.75, 0.95))):
         v, f = cyl_mesh(0.28, 0.14, 28)
         parts.append(Part(v, f, col, 0.45, 0.05,
-                          xf=_xf(rz=math.pi / 2, tx=0.78 * sign, ty=-0.18, spin=0.35, axis="y")))
+                          xf=_xf(rz=math.pi / 2, tx=0.78 * sign, ty=-0.18, spin=0.55, axis="y")))
         parts.append(_sphere_part(0.29, col, 0.45, 0.03, (0.78 * sign, -0.18, 0.0),
                                   spin=0.35, axis="y"))
     return parts
@@ -294,7 +334,7 @@ def _obj_gyro(t):
     for i, (rx, rz) in enumerate(((0.0, 0.0), (1.10, 0.50), (-0.95, -0.60))):
         v, f = torus_mesh(0.82, 0.030, 48, 10)
         parts.append(Part(v, f, cols[i], 0.8, 0.30,
-                          xf=_xf(rx=rx, rz=rz, spin=0.35 * (1 if i % 2 else -1), axis="y")))
+                          xf=_xf(rx=rx, rz=rz, spin=0.60 * (1 if i % 2 else -1), axis="y")))
     return parts
 
 
@@ -375,7 +415,11 @@ def _draw_particles(img, cam, pal, t, index):
     base = rng.uniform(-2.4, 2.4, (n, 3)).astype(np.float32)
     base[:, 1] = rng.uniform(-0.7, 1.4, n)
     base[:, 2] = rng.uniform(-2.0, 1.4, n)
-    base[:, 1] += np.sin(t * 0.8 + np.arange(n)) * 0.06
+    i = np.arange(n, dtype=np.float32)
+    # deriva continua: suben, se mecen y dan vueltas alrededor del objeto
+    base[:, 1] += 0.45 * np.sin(t * 0.55 + i * 1.7)
+    base[:, 0] += 0.20 * np.sin(t * 0.35 + i * 0.9)
+    base[:, 2] += 0.20 * np.cos(t * 0.42 + i * 1.3)
     proj, z = cam.project(base)
     accent = np.array(pal["accent"], np.float32)
     for (x, y), zz in zip(proj, z):
@@ -386,7 +430,7 @@ def _draw_particles(img, cam, pal, t, index):
         cv2.circle(img, (int(x), int(y)), r, tuple((accent * a).tolist()), -1, cv2.LINE_8)
 
 
-def _shade_faces(cam, pts, faces, nrm, color, spec, emit, pal):
+def _shade_faces(cam, pts, faces, nrm, color, spec, emit, pal, t=0.0):
     tri = pts[faces]                       # (n,3,3)
     cen = tri.mean(axis=1)
     rel = cen - cam.origin
@@ -394,8 +438,12 @@ def _shade_faces(cam, pts, faces, nrm, color, spec, emit, pal):
     view = _norm(rel)
     facing = np.abs(np.einsum("ij,ij->i", nrm, view))
 
-    L1 = _norm(np.array([[-0.55, 0.85, 0.55]], np.float32))[0]
-    L2 = _norm(np.array([[0.90, 0.30, -0.20]], np.float32))[0]
+    # luces que se mueven: el brillo recorre el objeto y se nota el 3D aunque la cámara vaya lenta
+    a1 = t * 0.85
+    L1 = _norm(np.array([[-0.55 + 0.85 * math.sin(a1), 0.80 + 0.18 * math.sin(a1 * 1.7),
+                          0.55 + 0.85 * math.cos(a1 * 0.8)]], np.float32))[0]
+    L2 = _norm(np.array([[0.85 * math.cos(t * 0.55), 0.30, -0.20 - 0.55 * math.sin(t * 0.55)]],
+                        np.float32))[0]
     L3 = _norm(np.array([[0.10, -0.45, 0.95]], np.float32))[0]
 
     d1 = np.clip(nrm @ L1, 0, 1)
@@ -406,17 +454,21 @@ def _shade_faces(cam, pts, faces, nrm, color, spec, emit, pal):
     rim = (1.0 - facing) ** 3
     acc = np.array(pal["accent"], np.float32)
 
-    col = color[None, :] * (0.17 + 0.95 * d1 + 0.42 * d2 + 0.22 * d3)[:, None]
-    col += (s1 * spec * 1.5)[:, None] * (0.85 + 0.15 * acc)
-    col += (rim * 0.80)[:, None] * (acc * 0.85 + color[None, :] * 0.15)
+    # detalle de paneles: variación fina por celda para que el giro se lea
+    cell = np.floor(cen * 2.6).sum(axis=1)
+    panel = 1.0 + 0.055 * np.where(np.mod(cell, 2.0) < 1.0, 1.0, -1.0)
+
+    col = color[None, :] * ((0.17 + 0.95 * d1 + 0.42 * d2 + 0.22 * d3)[:, None] * panel[:, None])
+    col += (s1 * spec * 1.6)[:, None] * (0.85 + 0.15 * acc)
+    col += (rim * 0.75 * (0.65 + 0.35 * math.sin(t * 1.15)))[:, None] * (acc * 0.85 + color[None, :] * 0.15)
     col += emit * color[None, :] * 1.9
     fog = np.clip(1.0 - np.exp(-np.maximum(dist - 2.0, 0) * 0.10), 0, 0.65)
     col = col * (1 - fog[:, None]) + np.array(pal["bg"][1], np.float32) * fog[:, None]
     return col, dist
 
 
-def _canvas(ss=2.0 / 3.0):
-    """Resolución interna de render: 720x1280 (ffmpeg escala a 1080x1920)."""
+def _canvas(ss=0.85):
+    """Resolución interna de render (se escala a 1080x1920 en ffmpeg)."""
     global CW, CH
     CW, CH = int(round(W * ss)), int(round(H * ss))
 
@@ -436,14 +488,17 @@ def _bright(path, samples=4):
     return float(np.mean(vals)) if vals else 1.0
 
 
-def render_segment(out_path, seconds, kind="gyro", fmt="3d", index=0, total=6, tries=3):
+def render_segment(out_path, seconds, kind="gyro", fmt="3d", index=0, total=6, tries=3,
+                   start_ang=0.0, spin_phase=0.0):
     """Genera una escena 3D animada en out_path (silenciosa, 1080x1920).
 
-    Si la escena sale casi vacía (objeto de canto o fuera de cuadro) se vuelve a
-    renderizar desde otro ángulo de cámara.
+    `start_ang` y `spin_phase` dejan la cámara y el giro del objeto donde quedaron
+    en la escena anterior, así todo el short se ve como un plano continuo.
+    Si la escena sale casi vacía se vuelve a renderizar desde otro ángulo.
     """
     for attempt in range(max(1, tries)):
-        _render_once(out_path, seconds, kind, fmt, index + attempt * 3, total)
+        _render_once(out_path, seconds, kind, fmt, start_ang + attempt * 1.4,
+                     spin_phase + attempt * 2.0, shot=index + attempt)
         score = _bright(out_path)
         if score >= 0.05:
             return out_path
@@ -451,37 +506,45 @@ def render_segment(out_path, seconds, kind="gyro", fmt="3d", index=0, total=6, t
     return out_path
 
 
-def _render_once(out_path, seconds, kind, fmt, index, total):
+# cada escena cambia de plano (distancia/altura) pero la órbita sigue de largo
+_SHOTS = ((3.15, 0.55), (3.75, 0.95), (3.30, 0.30), (4.00, 1.15), (3.00, 0.70), (3.60, 0.15))
+
+
+def _render_once(out_path, seconds, kind, fmt, start_ang=0.0, spin_phase=0.0, shot=0):
+    rad0, oy0 = _SHOTS[shot % len(_SHOTS)]
     global _CAM_AZ
     frames = max(2, int(round(seconds * FPS)))
     pal = PALETTES.get(fmt, PALETTES["3d"])
     obj = _OBJS.get(kind, _OBJS["gyro"])
-    direction = 1.0 if index % 2 == 0 else -1.0
-    phase = (index * 1.7) % 6.283
     _canvas()
     bg = _background(pal)
 
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
            "-s", f"{CW}x{CH}", "-r", str(FPS), "-i", "-",
-           "-vf", f"scale={W}:{H}:flags=lanczos,setsar=1",
+           "-vf", f"scale={W}:{H}:flags=lanczos,unsharp=5:5:0.35:5:5:0.0,setsar=1",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
            str(out_path)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         for f in range(frames):
             t = f / FPS
+            tg = spin_phase + t                      # tiempo global (continuo entre escenas)
             k = min(1.0, t / max(seconds, 0.1))
             ease = k * k * (3 - 2 * k)
-            ang = phase + direction * (0.5 + 0.9 * ease)
-            rad = 4.55 - 0.75 * ease
-            oy = 0.70 + 0.10 * math.sin(t * 0.6 + phase)
+            ang = start_ang + ORBIT_SPEED * t
+            # dolly-in de cada plano + respiración suave de la cámara
+            rad = rad0 - 0.40 * ease + 0.16 * math.sin(ang * 1.7)
+            oy = oy0 + 0.18 * ease + 0.09 * math.sin(ang * 1.1 + 1.1)
+            # micro-shake para que nunca se sienta congelado
+            ang += 0.012 * math.sin(tg * 9.7) + 0.007 * math.sin(tg * 6.3 + 1.7)
+            oy += 0.024 * math.sin(tg * 8.1 + 0.4) + 0.013 * math.sin(tg * 12.9)
             cam = Camera((math.sin(ang) * rad, oy, math.cos(ang) * rad),
-                         np.array([0.0, 0.02, 0.0], np.float32))
+                         np.array([0.0, 0.0, 0.0], np.float32))
             img = bg.copy()
             _draw_floor(img, cam, pal)
-            _draw_particles(img, cam, pal, t, index)
+            _draw_particles(img, cam, pal, tg, 0)
             _CAM_AZ = ang
-            _draw_scene(img, cam, obj(t), pal, t)
+            _draw_scene(img, cam, obj(tg), pal, t)
             frame = _post(img, pal, f)
             proc.stdin.write(frame.tobytes())
     finally:
@@ -518,15 +581,17 @@ def _draw_scene(img, cam, parts, pal, t):
         faces = faces[vis]
         if len(faces) == 0:
             continue
-        col, dist = _shade_faces(cam, pts, faces, nrm[vis], part.color, part.spec, part.emit, pal)
+        col, dist = _shade_faces(cam, pts, faces, nrm[vis], part.color, part.spec, part.emit, pal, t)
         polys = proj[faces].astype(np.float32)
-        tris.append((dist, polys, col))
+        tris.append((part.prio, dist, polys, col))
     if not tris:
         return
-    zs = np.concatenate([t[0] for t in tris])
-    polys = np.concatenate([t[1] for t in tris])
-    cols = np.concatenate([t[2] for t in tris])
-    order = np.argsort(-zs)
+    prios = np.concatenate([np.full(len(t[1]), t[0], np.int32) for t in tris])
+    zs = np.concatenate([t[1] for t in tris])
+    polys = np.concatenate([t[2] for t in tris])
+    cols = np.concatenate([t[3] for t in tris])
+    # capa primero (pantalla sobre el cuerpo) y dentro de cada capa, lo lejano primero
+    order = np.lexsort((-zs, prios))
     for i in order:
         cv2.fillPoly(img, [np.round(polys[i]).astype(np.int32)], tuple(float(v) for v in cols[i]), cv2.LINE_8, shift=0)
 

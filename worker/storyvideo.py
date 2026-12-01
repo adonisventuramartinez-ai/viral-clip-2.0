@@ -612,6 +612,8 @@ def build(plan, fmt, voice, work, st=None, alive=None):
     scenes = plan["scenes"]
     words_all, segs, audio = [], [], []
     cursor = 0.0
+    ang_acc = 0.0          # la cámara 3D continúa de una escena a la siguiente
+    spin_acc = 0.0
     kind_3d = None
     if fmt == "3d" and three_d is not None:
         blob = " ".join([plan.get("title", "")] + [f"{s['texto']} {s['narra']}" for s in scenes])
@@ -627,7 +629,10 @@ def build(plan, fmt, voice, work, st=None, alive=None):
         if fmt == "3d" and three_d is not None:
             kind = kind_3d or three_d.pick_object(sc.get("texto", ""), sc.get("narra", ""))
             seg = work / f"seg_{i}.mp4"
-            three_d.render_segment(seg, d, kind=kind, fmt="3d", index=i, total=len(scenes))
+            three_d.render_segment(seg, d, kind=kind, fmt="3d", index=i, total=len(scenes),
+                                   start_ang=ang_acc, spin_phase=spin_acc)
+            ang_acc += three_d.ORBIT_SPEED * d
+            spin_acc += d
         else:
             img = _scene_image(sc, fmt, i, len(scenes), work / f"escena_{i}.jpg")
             seg = work / f"seg_{i}.mp4"
