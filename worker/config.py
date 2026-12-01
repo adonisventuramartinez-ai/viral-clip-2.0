@@ -80,14 +80,15 @@ def agnes_keys():
         pass
     for path in paths:
         try:
-            raw.append("\n".join(l.split("#")[0] for l in path.read_text(encoding="utf-8").splitlines()))
+            raw.append("\n".join(l.split("#")[0]
+                                  for l in path.read_text(encoding="utf-8-sig").splitlines()))
         except OSError:
             pass
     out = []
     for blob in raw:
         for k in re.split(r"[,\s;]+", blob or ""):
             k = _clean_key(k)
-            if k and k not in out:
+            if len(k) >= 20 and k not in out:   # las llaves de Agnes son largas; así se cuela basura/BOM
                 out.append(k)
     return out
 
