@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-type Fmt = "misterio" | "historia" | "ciencia" | "dinero" | "3d";
+type Fmt = "misterio" | "historia" | "ciencia" | "dinero" | "3d" | "cine";
 
 const FORMATS: { id: Fmt; emoji: string; name: string; desc: string; color: string; grad: string }[] = [
   {
@@ -29,6 +29,11 @@ const FORMATS: { id: Fmt; emoji: string; name: string; desc: string; color: stri
     desc: "Objetos 3D de verdad girando y acercándose: monedas, cerebro, átomo, planeta o teléfono según lo que cuentes.",
     color: "#ac7eff", grad: "linear-gradient(160deg,#2c1e4c,#05030a)",
   },
+  {
+    id: "cine", emoji: "🎬", name: "Cine IA",
+    desc: "Clips de video generados con IA (gratis), cortes cada 2 s, luz cálida y personajes reales. El look de los shorts que pegan.",
+    color: "#ff9f43", grad: "linear-gradient(160deg,#3b2413,#0a0603)",
+  },
 ];
 
 const TEMAS: Record<Fmt, string> = {
@@ -37,6 +42,7 @@ const TEMAS: Record<Fmt, string> = {
   ciencia: "Qué pasa en tu cuerpo si dejas de dormir 7 días",
   dinero: "El millonario que quebró en 24 horas por una sola firma",
   "3d": "Cómo funciona un teléfono por dentro, explicado en 3D",
+  cine: "La condenaron a girar el último engranaje de una máquina",
 };
 
 const GUIONES: { fmt: Fmt; title: string; guion: string }[] = [
@@ -64,6 +70,11 @@ const GUIONES: { fmt: Fmt; title: string; guion: string }[] = [
     fmt: "3d", title: "Tu teléfono por dentro",
     guion:
       "Tu teléfono cabe en una mano, pero por dentro parece una ciudad pequeña. La pantalla no emite una sola imagen: enciende millones de puntos de colores diminutos. Cada punto se llama píxel y cambia de color miles de veces por segundo. Debajo está la batería, que guarda energía química y la suelta poco a poco. El chip es el cerebro: mide lo mismo que una uña y hace miles de millones de cuentas por segundo. La antena manda y recibe ondas invisibles que viajan a la velocidad de la luz. Y todo eso funciona con menos energía que una bombilla vieja. Ahora mira tu teléfono: acabas de ver lo que casi nadie ve.",
+  },
+  {
+    fmt: "cine", title: "El último engranaje",
+    guion:
+      "La condenaron a girar el último engranaje de una máquina. Nadie le dijo para qué servía. Solo que si se detenía, todo se apagaba. Al principio eran turnos de ocho horas. Después fueron doce. Después ya no había turnos: había una sola mujer y un engranaje que no dejaba de pedir vueltas. Un día se detuvo a mirarlo. Dentro del metal vio su propio reflejo, envejecido, girando. Comprendió que la máquina no producía nada: solo la mantenía ocupada. Y aun así volvió a empujar. Porque el miedo a detenerse pesaba más que el cansancio.",
   },
 ];
 

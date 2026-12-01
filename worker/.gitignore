@@ -9,5 +9,6 @@ work/
 __pycache__/
 *cookies*.txt
 groq_keys.txt
+agnes_keys.txt
 .env.*
 !.env.example

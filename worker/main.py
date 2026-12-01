@@ -626,6 +626,15 @@ def main():
     config.WORK_DIR.mkdir(parents=True, exist_ok=True)
     import llm
     print(f"IA en orden de uso: {' → '.join(llm.configured())}", flush=True)
+    try:
+        import agnes
+        acc = agnes.accounts()
+        if acc["total"]:
+            print(f"Cine IA: {acc['total']} cuenta(s) de Agnes listas ({agnes.VIDEO_MODEL}).", flush=True)
+        else:
+            print("Cine IA: sin cuentas de Agnes todavía (worker/agnes_keys.txt).", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"Cine IA: no disponible ({type(e).__name__}).", flush=True)
     print("Worker listo (encuadres, directos con chat, Modo Transformar y Crear con IA), esperando trabajos…", flush=True)
     if config.RECOVER_ON_START:
         try:

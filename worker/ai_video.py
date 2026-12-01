@@ -289,6 +289,10 @@ def _force_duration(video, workdir):
 def process_text_to_video(job):
     """Encola -> 4 escenas -> 60 s -> Storage + tabla clips."""
     if (job.get("payload") or {}).get("story_video"):
+        fmt = str((job.get("payload") or {}).get("format") or "").lower()
+        if fmt == "cine":
+            import cine_ia
+            return cine_ia.process(job)
         import storyvideo
         return storyvideo.process(job)
     sid = job["source_id"]

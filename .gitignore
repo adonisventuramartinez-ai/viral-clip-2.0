@@ -8,6 +8,8 @@ next-env.d.ts
 worker/.env
 worker/groq_keys.txt
 groq_keys.txt
+worker/agnes_keys.txt
+agnes_keys.txt
 worker/logs/
 .env*
 !.env.example

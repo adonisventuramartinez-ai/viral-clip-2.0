@@ -61,6 +61,37 @@ def groq_keys():
     return out
 
 
+def agnes_keys():
+    """Todas las cuentas de Agnes AI (video e imágenes gratis), sin repetir y en orden.
+
+    Igual que las de Groq, se pueden apilar cuentas sin tocar el código:
+      AGNES_KEYS=a,b,c            (separadas por coma, espacio o salto de línea)
+      AGNES_API_KEY=a             (también acepta varias separadas por coma)
+      AGNES_API_KEY_2=b ... AGNES_API_KEY_99=...
+      worker/agnes_keys.txt       y  worker/work/agnes_keys.txt  (una por línea; # = comentario)
+    Se lee en cada llamada: agregar una cuenta no requiere reiniciar el contenedor.
+    """
+    raw = [os.environ.get("AGNES_KEYS", ""), os.environ.get("AGNES_API_KEY", "")]
+    raw += [os.environ.get(f"AGNES_API_KEY_{i}", "") for i in range(1, 1000)]
+    paths = [Path(os.environ.get("AGNES_KEYS_FILE") or Path(__file__).with_name("agnes_keys.txt"))]
+    try:
+        paths.append(Path(os.environ.get("WORK_DIR", "./work")) / "agnes_keys.txt")
+    except Exception:  # noqa: BLE001
+        pass
+    for path in paths:
+        try:
+            raw.append("\n".join(l.split("#")[0] for l in path.read_text(encoding="utf-8").splitlines()))
+        except OSError:
+            pass
+    out = []
+    for blob in raw:
+        for k in re.split(r"[,\s;]+", blob or ""):
+            k = _clean_key(k)
+            if k and k not in out:
+                out.append(k)
+    return out
+
+
 GROQ_API_KEY = ",".join(groq_keys())   # compatibilidad: todas juntas
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5")
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")

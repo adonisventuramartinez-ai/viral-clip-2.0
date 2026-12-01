@@ -1,0 +1,6 @@
+# Cuentas de Agnes AI (video e imágenes gratis). Una llave por línea.
+# Se crean gratis en https://platform.agnes-ai.com  (API Key → Create key)
+# Este archivo NO se sube a git. También sirve pegado en worker/.env como AGNES_KEYS=...
+#
+# Ejemplo (borra el # y pon la llave real):
+# agnes_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
