@@ -635,6 +635,14 @@ def main():
             print("Cine IA: sin cuentas de Agnes todavía (worker/agnes_keys.txt).", flush=True)
     except Exception as e:  # noqa: BLE001
         print(f"Cine IA: no disponible ({type(e).__name__}).", flush=True)
+    try:
+        import hyperframes
+        if hyperframes.available():
+            print("Tarjetas: HyperFrames listo (gancho al inicio y cierre animado).", flush=True)
+        else:
+            print("Tarjetas: HyperFrames no está; los videos salen sin tarjeta.", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"Tarjetas: no disponible ({type(e).__name__}).", flush=True)
     print("Worker listo (encuadres, directos con chat, Modo Transformar y Crear con IA), esperando trabajos…", flush=True)
     if config.RECOVER_ON_START:
         try:
