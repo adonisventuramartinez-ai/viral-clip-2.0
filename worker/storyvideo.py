@@ -8,6 +8,7 @@ El guion lo escribe la IA con la estructura GANCHO -> CONTEXTO -> DESARROLLO -> 
 import asyncio
 import json
 import math
+import os
 import random
 import re
 import shutil
@@ -20,6 +21,11 @@ import config
 import db
 import jobq
 import logx
+
+try:                     # tarjetas animadas (HyperFrames); si no está, se sigue sin ellas
+    import hyperframes
+except Exception:        # noqa: BLE001
+    hyperframes = None
 
 try:                     # motor 3D propio (numpy + OpenCV); opcional
     import three_d
@@ -641,6 +647,13 @@ def build(plan, fmt, voice, work, st=None, alive=None):
         audio.append(mp3)
         cursor += d
         print(f"    escena {i + 1}/{len(scenes)}: {d:.1f}s · {sc['texto'][:34]}", flush=True)
+
+    # Tarjeta de gancho y de cierre (opcional: STORY_CARDS=1). En 3D no, ya trae su propia entrada.
+    cards = (os.environ.get("STORY_CARDS") or "0").strip().lower() in ("1", "true", "si", "sí", "yes")
+    if cards and fmt != "3d" and hyperframes is not None:
+        st.begin("tarjetas")
+        hyperframes.wrap(segs, audio, words_all, title=plan.get("title") or "",
+                         foot_left="Historia", work=work)
 
     st.begin("montaje")
     listing = work / "video.txt"

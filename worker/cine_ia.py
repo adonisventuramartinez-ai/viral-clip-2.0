@@ -18,6 +18,7 @@ from pathlib import Path
 import agnes
 import config
 import db
+import hyperframes
 import jobq
 import logx
 import storyvideo
@@ -317,6 +318,12 @@ def build(plan, voice, work, st=None, alive=None):
         audio.append(work / f"voz_{i}.mp3")
         cursor += d
         print(f"    escena {i + 1}/{len(scenes)}: {d:.1f}s · {shots} cortes ({mode})", flush=True)
+
+    # 4) tarjetas animadas (HyperFrames: HTML+GSAP -> MP4) al inicio y al cierre
+    if (os.environ.get("CINE_CARDS") or "1").strip().lower() not in ("0", "off", "no", "false"):
+        st.begin("tarjetas")
+        hyperframes.wrap(segs, audio, words_all, title=plan.get("title") or "",
+                         foot_left="Historia", work=work, log=print)
 
     st.begin("montaje")
     listing = work / "video.txt"
