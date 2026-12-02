@@ -9,6 +9,7 @@ Nada de esto imprime llaves: los mensajes solo dicen el número de cuenta (#1, #
 """
 import json
 import os
+import random
 import threading
 import time
 import urllib.error
@@ -37,11 +38,20 @@ VIDEO_GAP = _num("AGNES_VIDEO_GAP", 62)
 IMAGE_GAP = _num("AGNES_IMAGE_GAP", 3)
 VIDEO_TIMEOUT = _num("AGNES_VIDEO_TIMEOUT", 900)
 POLL_EVERY = _num("AGNES_POLL_EVERY", 5)
+# Cuánto aguantar con la cola de video llena antes de rendirse con ese clip.
+BUSY_WAIT = _num("AGNES_BUSY_WAIT", 1200)
 
 _LOCK = threading.Lock()
 _cool = {}      # llave -> epoch hasta el que está castigada
 _last = {}      # llave -> epoch de la última petición que consume cupo
+_next = {}      # llave -> epoch del próximo hueco libre (turnos para varios hilos)
 _reason = {}    # llave -> motivo del castigo (para el resumen)
+
+
+def _log(*a, **k):
+    """print con flush: el avance se ve al instante en docker logs."""
+    k.setdefault("flush", True)
+    print(*a, **k)
 
 
 class AgnesError(RuntimeError):
@@ -125,13 +135,15 @@ def _classify(status, headers, raw, what):
             pass
         raise AgnesError(f"{what} rechazado ({status}): {detail}")
     if status >= 500:
-        return "transient", f"error del servidor ({status})", 45
+        if "queue" in low or "full" in low:
+            return "busy", "cola de video llena", 25
+        return "busy", f"servidor ocupado ({status})", 20
     if "insufficient" in low or "balance" in low:
         return "quota", "sin saldo en esta cuenta", 6 * 3600
     return "transient", f"error {status}: {txt[:120]}", 30
 
 
-def _rotate(fn, gap=0.0, log=print):
+def _rotate(fn, gap=0.0, log=_log):
     """Ejecuta fn(llave, índice) probando cuentas en orden de menos usada.
 
     fn debe devolver el resultado o lanzar; si lanza AgnesError de tipo auth/quota
@@ -145,7 +157,9 @@ def _rotate(fn, gap=0.0, log=print):
     last = None
     tries = 0
     rounds = 0
-    while tries < len(ks) * 3 and rounds < 6:
+    busy_until = None
+    retry = False
+    while tries < len(ks) * 3 and rounds < 60:
         now = time.time()
         with _LOCK:
             ready = [k for k in ks if _cool.get(k, 0) <= now]
@@ -167,20 +181,41 @@ def _rotate(fn, gap=0.0, log=print):
 
         key = min(ready, key=lambda k: _last.get(k, 0.0))
         idx = ks.index(key) + 1
-        if gap:
-            wait_gap = gap - (now - _last.get(key, 0.0))
+        if gap and not retry:
+            # Reserva un turno por cuenta: si varios hilos piden a la vez, cada uno
+            # se lleva su hueco (1/min) en vez de disparar todos juntos.
+            with _LOCK:
+                slot = max(time.time(), _next.get(key, 0.0))
+                _next[key] = slot + gap
+                _last[key] = slot
+            wait_gap = slot - time.time()
+            if wait_gap > 1:
+                log(f"    Agnes: cuenta #{idx} ocupada, mi turno en {wait_gap:.0f}s…")
+                time.sleep(wait_gap)
+        else:
+            # Un reintento tras "cola llena" no gastó cupo: entra de una.
+            retry = False
             with _LOCK:
                 _last[key] = time.time()
-            if wait_gap > 0:
-                log(f"    Agnes: cuenta #{idx} en pausa de {wait_gap:.0f}s (1/min)…")
-                time.sleep(wait_gap)
-        tries += 1
         try:
             return fn(key, idx)
+        except _Busy as e:
+            # La cola de Agnes está llena: no se castiga la cuenta, se espera.
+            if busy_until is None:
+                busy_until = time.time() + BUSY_WAIT
+            if time.time() > busy_until:
+                raise AgnesError(
+                    f"Agnes tiene la cola de video llena desde hace {int(BUSY_WAIT / 60)} min. "
+                    "No es tu cuenta: es el servidor gratis. Reintenta en un rato o usa el "
+                    "formato 3D mientras tanto.") from None
+            log(f"    Agnes: {e.why} · reintento en {e.secs:.0f}s…")
+            time.sleep(e.secs + random.uniform(0, 8))
+            retry = True
         except _Cooldown as e:
             _cool_down(key, e.secs, e.why)
             last = AgnesError(f"cuenta #{idx}: {e.why}")
             log(f"    Agnes: cuenta #{idx} descansando {e.secs}s ({e.why})")
+            tries += 1
     raise last or AllBusy("Agnes no respondió con ninguna cuenta")
 
 
@@ -190,10 +225,19 @@ class _Cooldown(Exception):
         self.secs, self.why = secs, why
 
 
+class _Busy(Exception):
+    """La cola global de Agnes está llena: no es culpa de la cuenta, solo hay que esperar."""
+    def __init__(self, secs, why):
+        super().__init__(why)
+        self.secs, self.why = secs, why
+
+
 def _request(path, key, payload=None, method="POST", timeout=120, what="petición"):
     status, headers, raw = _http(path, key, payload, method, timeout)
     if status >= 400:
         kind, why, secs = _classify(status, headers, raw, what)
+        if kind == "busy":
+            raise _Busy(secs, why)
         if kind in ("auth", "quota", "transient"):
             raise _Cooldown(secs, why)
     return status, headers, raw
@@ -210,7 +254,7 @@ def _download(url, dest=None, timeout=300):
 
 # ------------------------------------------------------------------ video
 
-def create_video(prompt, seconds=5, aspect="9:16", seed=None, log=print):
+def create_video(prompt, seconds=5, aspect="9:16", seed=None, log=_log):
     """Crea una tarea de video y devuelve (bytes_mp4, cuenta).
 
     `seconds` se ajusta al rango que acepta el modelo (4–12 s).
@@ -234,7 +278,7 @@ def create_video(prompt, seconds=5, aspect="9:16", seed=None, log=print):
     return _rotate(once, gap=VIDEO_GAP, log=log)
 
 
-def _wait_video(video_id, key, idx, log=print):
+def _wait_video(video_id, key, idx, log=_log):
     q = urllib.parse.urlencode({"video_id": video_id, "model_name": VIDEO_MODEL})
     url = f"{ROOT}/agnesapi?{q}"
     t0 = time.time()
@@ -244,6 +288,8 @@ def _wait_video(video_id, key, idx, log=print):
         status, _h, raw = _http(url, key, timeout=60)
         if status >= 400:
             kind, why, secs = _classify(status, {}, raw, "consultar video")
+            if kind == "busy":
+                raise _Busy(secs, why)
             if kind in ("auth", "quota", "transient"):
                 raise _Cooldown(secs, why)
         js = _json(raw, "consultar video")
@@ -264,7 +310,7 @@ def _wait_video(video_id, key, idx, log=print):
 
 # ------------------------------------------------------------------ imágenes
 
-def create_image(prompt, size="1K", ratio="9:16", seed=None, log=print):
+def create_image(prompt, size="1K", ratio="9:16", seed=None, log=_log):
     """Imagen 9:16 (por defecto). Devuelve (bytes, cuenta)."""
     body = {"model": IMAGE_MODEL, "prompt": prompt, "size": size, "ratio": ratio,
             "extra_body": {"response_format": "url"}}
