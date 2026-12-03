@@ -8,10 +8,12 @@ export const NAV: NavItem[] = [
   { href: "/analizar", label: "Analizar video", group: "Crear", d: "M4 5h16v14H4zM10 9l5 3-5 3z" },
   { href: "/viral", label: "Hacerlo viral", group: "Crear", d: "M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" },
   { href: "/laboratorio", label: "Laboratorio viral", group: "Crear", d: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7 15h10" },
+  { href: "/miniaturas", label: "Miniaturas 9:16", group: "Crear", d: "M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M16 9h.01" },
   { href: "/buscador", label: "Buscador viral", group: "Crear", d: "M11 3a8 8 0 1 0 4.9 14.3l4.4 4.4 1.4-1.4-4.4-4.4A8 8 0 0 0 11 3zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z" },
 
   // Analizar
   { href: "/estadisticas", label: "Retención", group: "Analizar", d: "M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3" },
+  { href: "/comparar", label: "Comparar clips", group: "Analizar", d: "M6 4v16M18 4v16M6 9h5M13 15h5" },
   { href: "/mi-pagina", label: "Mi página", group: "Analizar", d: "M3 12l4-4 4 4 5-6 5 6M3 20h18" },
   { href: "/en-vivo", label: "En vivo", group: "Analizar", d: "M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7.5 7.5a6 6 0 0 0 0 9M16.5 7.5a6 6 0 0 1 0 9M4.5 4.5a10 10 0 0 0 0 15M19.5 4.5a10 10 0 0 1 0 15" },
 

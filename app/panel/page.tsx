@@ -121,6 +121,8 @@ export default function PanelPage() {
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
             <Link href="/crear-ia" className="btn sm">Crear un short</Link>
             <Link href="/laboratorio" className="btn sm ghost">Laboratorio viral</Link>
+            <Link href="/miniaturas" className="btn sm ghost">Miniaturas</Link>
+            <Link href="/comparar" className="btn sm ghost">Comparar clips</Link>
             <Link href="/analizar" className="btn sm ghost">Analizar video</Link>
             <CopyButton text={() => window.location.origin} label="Copiar enlace del panel" />
           </div>

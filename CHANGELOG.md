@@ -63,3 +63,16 @@
 ### Interfaz
 - Aviso flotante cuando se cae la conexion y confirmacion al volver.
 - Las casillas y sliders ya no heredan el estilo de los campos de texto.
+## Diciembre 2026 - comparar y miniaturas
+
+### Comparar clips (/comparar)
+- Hasta 4 clips lado a lado con portada, score, duracion, estado, formatos, hashtags y motivo.
+- Resalta el mejor score y muestra la duracion media del grupo.
+- Copiar la comparacion como texto y saltar al video o a la descarga.
+
+### Miniaturas 9:16 (/miniaturas)
+- Generador de miniaturas 1080x1920 dibujado en el navegador (Canvas), sin IA de pago.
+- Paletas por formato (misterio, historia, ciencia, dinero, 3D, cine) y look papel para historia.
+- Titulo con ajuste automatico, subtitulo, emoji, etiqueta, usuario y hashtags.
+- Descarga en PNG y caption sugerido con los hashtags de la casa.
+- Atajos G + M y G + K; enlaces desde biblioteca y centro de mando.

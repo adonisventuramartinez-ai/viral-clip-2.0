@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import ClipCard from "@/components/ClipCard";
 import { ACTIVE, STATUS_LABEL } from "@/lib/format";
@@ -263,6 +264,8 @@ export default function Biblioteca() {
           <button className="btn sm ghost" onClick={() => { setSelectMode(!selectMode); if (selectMode) setSelected(new Set()); }}>
             {selectMode ? "✕ Cancelar selección" : "☑ Seleccionar clips"}
           </button>
+          <Link href="/comparar" className="btn sm ghost">⚖️ Comparar</Link>
+          <Link href="/miniaturas" className="btn sm ghost">🖼️ Miniaturas</Link>
           {selectMode && selected.size > 0 && (
             <>
               <button className="btn sm ghost" onClick={() => bulk("publish")} disabled={cleaning}>Publicar</button>
