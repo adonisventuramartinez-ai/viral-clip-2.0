@@ -2,12 +2,32 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import httpx
 from supabase import create_client
+from supabase.lib.client_options import SyncClientOptions
 
 import config
 import storage  # clips en Supabase o R2 según STORAGE_DRIVER (uploads sigue en Supabase)
 
-sb = create_client(config.SUPABASE_URL, config.SUPABASE_KEY)
+
+def _cliente():
+    """Cliente Supabase con HTTP/1.1 y conexiones recicladas.
+
+    Con HTTP/2 el edge cortaba la conexión cuando llevaba un rato dormida
+    ('ConnectionTerminated error_code:1/9' o un 400 con HTML) y el latido se quejaba
+    cada pocos minutos aunque la tabla estuviera bien. Los latidos van cada 2-5 min:
+    reciclar a los 30 s evita reusar una conexión que el servidor ya cerró.
+    """
+    http = httpx.Client(
+        timeout=httpx.Timeout(60.0, connect=10.0),
+        limits=httpx.Limits(max_connections=10, max_keepalive_connections=4, keepalive_expiry=30.0),
+        http2=False,
+        follow_redirects=True,
+    )
+    return create_client(config.SUPABASE_URL, config.SUPABASE_KEY, SyncClientOptions(httpx_client=http))
+
+
+sb = _cliente()
 
 
 def now():
@@ -320,20 +340,30 @@ _write_state = {"fails": 0, "last_ok": time.time(), "last_warn": 0.0, "last_erro
 
 def heartbeat(info=None):
     """Avisa a la web que el worker está vivo (tabla worker_status). Nunca tumba al worker."""
-    global _hb_warned
-    try:
-        info_ = {
-            **BASE_INFO,
-            "write_failures": _write_state["fails"],      # escrituras de progreso/latido que fallaron seguidas
-            "progress_age_sec": int(time.time() - _write_state["last_ok"]),
-            **(info or {}),
-        }
-        sb.table("worker_status").upsert({"id": 1, "seen_at": now(), "info": info_}).execute()
-    except Exception as e:  # noqa: BLE001
-        global _hb_warned
-        if time.time() - _hb_warned > 300:   # avisar cada 5 min, no solo la primera vez
-            print(f"Aviso: no pude escribir worker_status ({e}). ¿Corriste 0003_live.sql?", flush=True)
-            _hb_warned = time.time()
+    global _hb_warned, sb
+    info_ = None
+    for intento in range(2):
+        try:
+            info_ = info_ or {
+                **BASE_INFO,
+                "write_failures": _write_state["fails"],      # escrituras de progreso/latido que fallaron seguidas
+                "progress_age_sec": int(time.time() - _write_state["last_ok"]),
+                **(info or {}),
+            }
+            sb.table("worker_status").upsert({"id": 1, "seen_at": now(), "info": info_}).execute()
+            return
+        except Exception as e:  # noqa: BLE001
+            if intento == 0:
+                # Conexión dormida/cortada por el edge: se estrena cliente y se reintenta una vez.
+                try:
+                    sb = _cliente()
+                except Exception:  # noqa: BLE001
+                    pass
+                time.sleep(0.5)
+                continue
+            if time.time() - _hb_warned > 300:   # avisar cada 5 min, no solo la primera vez
+                print(f"Aviso: no pude escribir worker_status ({e}). ¿Corriste 0003_live.sql?", flush=True)
+                _hb_warned = time.time()
 
 
 def _safe_write(fn, what):
