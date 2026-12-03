@@ -9,6 +9,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "G luego C", what: "Ir a crear con IA", group: "Ir a" },
   { keys: "G luego A", what: "Ir a Analizar video", group: "Ir a" },
   { keys: "G luego V", what: "Ir a En vivo", group: "Ir a" },
+  { keys: "G luego L", what: "Ir a Laboratorio viral", group: "Ir a" },
   { keys: "G luego S", what: "Ir a Salud del sistema", group: "Ir a" },
   { keys: "Esc", what: "Cerrar ventanas y menús", group: "Global" },
 ];

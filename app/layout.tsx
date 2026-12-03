@@ -5,6 +5,7 @@ import Topbar from "@/components/Topbar";
 import AppFooter from "@/components/AppFooter";
 import CommandPalette from "@/components/CommandPalette";
 import GlobalKeys from "@/components/GlobalKeys";
+import OfflineBanner from "@/components/OfflineBanner";
 import ScrollTop from "@/components/ScrollTop";
 import Toaster from "@/components/Toaster";
 import { supabaseConfigured } from "@/lib/supabase";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </div>
         <CommandPalette />
         <GlobalKeys />
+        <OfflineBanner />
         <ScrollTop />
         <Toaster />
       </body>

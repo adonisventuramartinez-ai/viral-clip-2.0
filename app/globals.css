@@ -476,6 +476,29 @@ input:focus, select:focus {
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2), 0 0 12px rgba(99, 102, 241, 0.1);
 }
 
+/* Casillas y sliders: no heredan el estilo de caja de los campos de texto. */
+input[type="checkbox"], input[type="radio"] {
+  width: auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  accent-color: var(--violet);
+  cursor: pointer;
+}
+input[type="range"] {
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  accent-color: var(--violet);
+  cursor: pointer;
+}
+
 .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 @media (max-width: 800px) { .row { grid-template-columns: 1fr; } }
 

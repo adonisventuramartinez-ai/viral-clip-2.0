@@ -13,6 +13,7 @@ export default function GlobalKeys() {
     "g c": () => router.push("/crear-ia"),
     "g a": () => router.push("/analizar"),
     "g v": () => router.push("/en-vivo"),
+    "g l": () => router.push("/laboratorio"),
     "g s": () => router.push("/salud"),
     "g q": () => router.push("/cola"),
     "?": () => router.push("/atajos"),

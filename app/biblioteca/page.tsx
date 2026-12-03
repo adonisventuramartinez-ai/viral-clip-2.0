@@ -22,6 +22,7 @@ export default function Biblioteca() {
   const [note, setNote] = useState("");
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [scheduleAt, setScheduleAt] = useState("");
   const reload = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -112,23 +113,40 @@ export default function Biblioteca() {
     reload.current();
   }
 
-  async function deleteSelected() {
+  async function bulk(action: "publish" | "unpublish" | "schedule" | "unschedule" | "delete", at?: string) {
     if (selected.size === 0) return;
-    if (!confirm(`¿Eliminar ${selected.size} clip(s) para siempre?`)) return;
+    if (action === "delete" && !confirm(`¿Eliminar ${selected.size} clip(s) para siempre?`)) return;
+    if (action === "schedule" && !at) { setErr("Elige fecha y hora para programar"); return; }
     setCleaning(true);
     setNote("");
-    let deleted = 0;
-    for (const id of selected) {
-      try {
-        const res = await fetch(`/api/clips/${id}`, { method: "DELETE" });
-        if (res.ok) deleted++;
-      } catch { /* ignore */ }
+    try {
+      const r = await fetch("/api/clips/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ids: [...selected], at }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setErr(j.error ?? "No se pudo completar la acción");
+      } else {
+        const hecho: Record<string, string> = {
+          publish: "Publicados", unpublish: "Ocultados", schedule: "Programados",
+          unschedule: "Sin programar", delete: "Eliminados",
+        };
+        setNote(`${hecho[action]} ${j.cambiados ?? selected.size} clip(s).`);
+        setSelected(new Set());
+        setSelectMode(false);
+        setClips((p) => action === "delete" ? p.filter((x) => !selected.has(x.id)) : p);
+      }
+    } catch {
+      setErr("No se pudo conectar con el servidor");
     }
-    setClips((p) => p.filter((x) => !selected.has(x.id)));
-    setSelected(new Set());
-    setSelectMode(false);
-    setNote(`Eliminados ${deleted} de ${selected.size} clips.`);
     setCleaning(false);
+    reload.current();
+  }
+
+  async function deleteSelected() {
+    await bulk("delete");
   }
 
   const working = sources.filter((s) => ACTIVE.includes(s.status));
@@ -246,9 +264,18 @@ export default function Biblioteca() {
             {selectMode ? "✕ Cancelar selección" : "☑ Seleccionar clips"}
           </button>
           {selectMode && selected.size > 0 && (
-            <button className="btn sm" onClick={deleteSelected} disabled={cleaning} style={{ background: "#ef4444", color: "#fff", border: "none" }}>
-              {cleaning ? "Eliminando…" : `🗑 Eliminar ${selected.size} clip(s)`}
-            </button>
+            <>
+              <button className="btn sm ghost" onClick={() => bulk("publish")} disabled={cleaning}>Publicar</button>
+              <button className="btn sm ghost" onClick={() => bulk("unpublish")} disabled={cleaning}>Ocultar</button>
+              <button className="btn sm ghost" onClick={() => bulk("unschedule")} disabled={cleaning}>Quitar programación</button>
+              <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)}
+                style={{ width: "auto", padding: "7px 10px", fontSize: 13 }} aria-label="Fecha y hora para programar" />
+              <button className="btn sm ghost" onClick={() => bulk("schedule", scheduleAt ? new Date(scheduleAt).toISOString() : "")}
+                disabled={cleaning || !scheduleAt}>Programar</button>
+              <button className="btn sm" onClick={deleteSelected} disabled={cleaning} style={{ background: "#ef4444", color: "#fff", border: "none" }}>
+                {cleaning ? "Trabajando…" : `🗑 Eliminar ${selected.size} clip(s)`}
+              </button>
+            </>
           )}
           {selectMode && (
             <button className="btn sm ghost" onClick={() => setSelected(new Set(shown.map((c) => c.id)))}>

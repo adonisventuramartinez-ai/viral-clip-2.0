@@ -45,3 +45,21 @@
 ## Antes
 - HyperFrames por formato (gancho + cierre), complementos open source con fallback,
   cliente Supabase HTTP/1.1 con reintento de latido, login de producción con `APP_PASSWORD`.
+
+## Diciembre 2026 - laboratorio y acciones en lote
+
+### Laboratorio viral (/laboratorio)
+- Constructor de captions con frase, tema, Monchy/Cadena y hashtags extra; limpia #fyp/#viral/#shorts.
+- 8 ideas de gancho por formato (misterio, historia, ciencia, dinero, 3D, cine).
+- Score estimado antes de publicar (duracion + gancho, claridad, emocion, cierre) con consejos.
+- Plan de 7 dias por formatos, con hora y descarga en CSV.
+- Checklist de publicacion que se guarda en el navegador.
+- Atajo G + L y entrada en el buscador global.
+
+### Biblioteca
+- Acciones en lote conectadas a /api/clips/bulk: publicar, ocultar, quitar programacion, programar y eliminar.
+- Las sugerencias de hashtags ya no usan #fyp/#viral/#shorts.
+
+### Interfaz
+- Aviso flotante cuando se cae la conexion y confirmacion al volver.
+- Las casillas y sliders ya no heredan el estilo de los campos de texto.

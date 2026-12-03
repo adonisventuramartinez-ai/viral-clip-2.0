@@ -7,6 +7,7 @@ import { NAV } from "@/lib/nav";
 const EXTRA = [
   { href: "/panel", label: "Ver estado del worker y contadores", group: "Acción" },
   { href: "/salud", label: "Diagnóstico de Supabase y tablas", group: "Acción" },
+  { href: "/laboratorio", label: "Laboratorio viral: captions, ideas y score", group: "Acción" },
 ];
 
 export default function CommandPalette() {

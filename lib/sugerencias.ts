@@ -9,8 +9,9 @@ const PARADA = new Set(
     "video reel tiktok instagram follow sigueme link bio").split(/\s+/)
 );
 
-// Etiquetas de alcance para Reels/video corto (en orden de prioridad)
-const GENERICAS = ["#reels", "#viral", "#fyp", "#parati", "#videoviral", "#tendencia", "#facebookreels", "#explorar", "#foryou", "#trending"];
+// Etiquetas de alcance para Reels/video corto (en orden de prioridad).
+// Sin #fyp/#viral/#shorts: la casa usa sus fijos y etiquetas con sentido.
+const GENERICAS = ["#lacasadealofoque3", "#casaalofoque", "#reels", "#parati", "#tendencia", "#explorar", "#facebookreels", "#entretenimiento", "#clips", "#historias"];
 
 function sinAcentos(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "");
