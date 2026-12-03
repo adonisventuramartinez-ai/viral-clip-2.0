@@ -9,10 +9,12 @@ import {
   TEMAS,
   buildCaption,
   estimateScore,
+  guionFor,
   ideasFor,
   limpiarTags,
   planSemanal,
   temaDe,
+  titulosFor,
   type IdeaFormato,
 } from "@/lib/viralKit";
 
@@ -90,6 +92,12 @@ export default function LaboratorioPage() {
   );
   const temaDetectado = useMemo(() => temaDe(temaTexto || frase), [temaTexto, frase]);
   const ideas = useMemo(() => ideasFor(formato, temaIdea || temaTexto), [formato, temaIdea, temaTexto]);
+  const titulos = useMemo(() => titulosFor(temaIdea || temaTexto), [temaIdea, temaTexto]);
+  const guion = useMemo(() => guionFor(formato, temaIdea || temaTexto), [formato, temaIdea, temaTexto]);
+  const guionTexto = useMemo(
+    () => [guion.gancho, "", ...guion.desarrollo.map((d, i) => `${i + 1}. ${d}`), "", guion.cierre, "", guion.cta].join("\n"),
+    [guion]
+  );
   const score = useMemo(
     () => estimateScore({ seconds, hook, claridad, emocion, cierre }),
     [seconds, hook, claridad, emocion, cierre]
@@ -216,6 +224,37 @@ export default function LaboratorioPage() {
               <CopyButton text={idea} label="Copiar idea" />
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* TITULOS Y GUION */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 14, marginTop: 14 }}>
+        <div className="card">
+          <b>Títulos para el mismo tema</b>
+          <p style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
+            Ocho formas de decir lo mismo; cambia una palabra y prueba cuál retiene mejor.
+          </p>
+          <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+            {titulos.map((t) => (
+              <div key={t} style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+                <span style={{ fontSize: 14 }}>{t}</span>
+                <CopyButton text={t} label="Copiar" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card">
+          <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+            <b>Guion en 3 actos</b>
+            <CopyButton text={() => guionTexto} label="Copiar guion" className="btn sm" />
+          </div>
+          <p style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
+            Gancho, desarrollo y cierre para el formato elegido. Ajústalo a tu voz.
+          </p>
+          <div className="card" style={{ marginTop: 10, background: "rgba(0,0,0,.25)", whiteSpace: "pre-wrap", fontSize: 14 }}>
+            {guionTexto}
+          </div>
         </div>
       </div>
 

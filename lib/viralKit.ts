@@ -139,6 +139,100 @@ export type ScoreInput = {
   cierre: number;    // 0-100: llamada a la acción / remate
 };
 
+const TITULOS = [
+  "Nadie te contó esto sobre {tema}",
+  "El detalle de {tema} que lo cambia todo",
+  "{tema}: lo que no se ve a simple vista",
+  "Esto pasó con {tema} y casi nadie lo nota",
+  "La verdad de {tema} en 30 segundos",
+  "Por qué {tema} no es lo que crees",
+  "3 cosas de {tema} que explican el resto",
+  "Lo que encontré investigando {tema}",
+];
+
+/** 8 títulos cortos a partir de un tema. Sirven de punto de partida, no de promesa. */
+export function titulosFor(tema: string): string[] {
+  const t = tema.trim() || "esto";
+  return TITULOS.map((p) => p.replace(/\{tema\}/g, t));
+}
+
+export type Guion = {
+  gancho: string;
+  desarrollo: string[];
+  cierre: string;
+  cta: string;
+};
+
+const GUIONES: Record<IdeaFormato, { gancho: string; desarrollo: string[]; cierre: string }> = {
+  misterio: {
+    gancho: "Hay un detalle en {tema} que no cuadra, y casi nadie lo mira dos veces.",
+    desarrollo: [
+      "Presenta la versión oficial en una frase: qué dijeron y por qué parecía cerrado.",
+      "Muestra el detalle que sobra o falta, sin adornos: fecha, testigo, documento.",
+      "Deja la pregunta abierta: si eso es cierto, ¿qué parte de la historia se cae?",
+    ],
+    cierre: "No digo que sea una conspiración. Digo que nadie lo explicó bien.",
+  },
+  historia: {
+    gancho: "Esto pasó con {tema} y en las escuelas casi no se cuenta.",
+    desarrollo: [
+      "Ubica el momento y el lugar en dos frases; sin contexto no hay historia.",
+      "Cuenta la decisión que lo cambió todo y quién pagó el precio.",
+      "Conecta con hoy: qué se repite y qué aprendimos (o no).",
+    ],
+    cierre: "La historia no se repite, pero los errores sí.",
+  },
+  ciencia: {
+    gancho: "Tu cuerpo hace algo raro cada vez que piensas en {tema}.",
+    desarrollo: [
+      "Explica el fenómeno en lenguaje simple, como si tuvieras 12 años.",
+      "Da un dato concreto (medida, tiempo, escala) para que se pueda imaginar.",
+      "Rompe una creencia común: lo que todos repetían y la evidencia no sostiene.",
+    ],
+    cierre: "La ciencia no quita la magia: la hace más rara todavía.",
+  },
+  dinero: {
+    gancho: "Nadie te explica esto sobre {tema} y te está costando dinero.",
+    desarrollo: [
+      "Nombra el error más común y cuánto cuesta al mes, sin exagerar.",
+      "Da el orden correcto en tres pasos; el orden importa más que la herramienta.",
+      "Aclara qué no harías tú y por qué: la prudencia también retiene.",
+    ],
+    cierre: "No es cuánto ganas: es cuánto se te queda.",
+  },
+  "3d": {
+    gancho: "Esto es {tema} en 3D: cada pieza se mueve de verdad.",
+    desarrollo: [
+      "Entra con la cámara por un detalle pequeño y abre a la forma completa.",
+      "Muestra el movimiento: rotación, luz y profundidad, nada de imagen fija.",
+      "Cierra el recorrido en el punto que el espectador no esperaba.",
+    ],
+    cierre: "No es un render estático: es una pieza que respira.",
+  },
+  cine: {
+    gancho: "Un corto sobre {tema}. Treinta segundos. Sin una sola cara.",
+    desarrollo: [
+      "Abre con un plano que plantee la pregunta sin explicarla.",
+      "Dos o tres planos de tensión: lo que se acerca y lo que no se ve.",
+      "La última imagen cambia el sentido de todo lo anterior.",
+    ],
+    cierre: "Si {tema} fuera una película, empezaría así.",
+  },
+};
+
+/** Guion mínimo en 3 actos, listo para leer mientras se graba o se edita. */
+export function guionFor(formato: IdeaFormato, tema: string): Guion {
+  const t = tema.trim() || "el tema";
+  const g = GUIONES[formato] || GUIONES.misterio;
+  const fix = (s: string) => s.replace(/\{tema\}/g, t);
+  return {
+    gancho: fix(g.gancho),
+    desarrollo: g.desarrollo.map(fix),
+    cierre: fix(g.cierre),
+    cta: "Si quieres la parte 2, déjalo en los comentarios.",
+  };
+}
+
 export type PlanSlot = {
   dia: string;
   fecha: string;
