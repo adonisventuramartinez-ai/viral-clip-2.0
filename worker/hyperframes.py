@@ -106,6 +106,34 @@ LOOKS = {
     "warm": ((255, 146, 44), (255, 196, 120), (9, 5, 3)),
     "ember": ((255, 84, 24), (255, 150, 60), (8, 3, 2)),
     "night": ((70, 120, 255), (150, 200, 255), (3, 5, 10)),
+    # un fondo por formato viral (mismos colores que las escenas de storyvideo.py)
+    "mystery": ((30, 52, 86), (255, 216, 77), (2, 4, 9)),
+    "paper": ((198, 148, 92), (228, 196, 148), (204, 188, 156)),
+    "cosmos": ((22, 110, 168), (57, 230, 255), (2, 5, 12)),
+    "gold": ((176, 120, 28), (255, 209, 92), (5, 5, 5)),
+    "violet": ((96, 58, 190), (172, 126, 255), (3, 2, 7)),
+}
+
+# Cada formato viral entra con su propia paleta, como sus escenas.
+THEMES = {
+    "cine": {"look": "warm", "cta_look": "ember", "hot": "#ff7a1a", "amber": "#ffb35c",
+             "ink": "#fff6e9", "foot": "rgba(255,246,233,.74)", "shadow": "0 16px 52px rgba(0,0,0,.62)",
+             "kicker": "CINE IA"},
+    "misterio": {"look": "mystery", "cta_look": "night", "hot": "#d8323a", "amber": "#ffd84d",
+                 "ink": "#f4f7fb", "foot": "rgba(220,232,246,.72)", "shadow": "0 16px 52px rgba(0,0,0,.72)",
+                 "kicker": "CASO REAL"},
+    "historia": {"look": "paper", "cta_look": "paper", "hot": "#b06a3c", "amber": "#c0603a",
+                 "ink": "#22303c", "foot": "rgba(34,48,60,.74)", "shadow": "0 10px 30px rgba(255,255,255,.35)",
+                 "kicker": "HISTORIA REAL"},
+    "ciencia": {"look": "cosmos", "cta_look": "cosmos", "hot": "#2e8bff", "amber": "#39e6ff",
+                "ink": "#eaf6ff", "foot": "rgba(210,240,255,.72)", "shadow": "0 16px 52px rgba(0,0,0,.66)",
+                "kicker": "¿QUÉ PASARÍA SI…?"},
+    "dinero": {"look": "gold", "cta_look": "gold", "hot": "#e8a01e", "amber": "#ffd15c",
+               "ink": "#f7f3e6", "foot": "rgba(247,243,230,.72)", "shadow": "0 16px 52px rgba(0,0,0,.68)",
+               "kicker": "DINERO REAL"},
+    "3d": {"look": "violet", "cta_look": "violet", "hot": "#7c4dff", "amber": "#b98aff",
+           "ink": "#f0f3ff", "foot": "rgba(230,224,255,.72)", "shadow": "0 16px 52px rgba(0,0,0,.66)",
+           "kicker": "EN 3D"},
 }
 
 
@@ -158,14 +186,14 @@ _TEMPLATE = """<!doctype html>
         text-transform: uppercase; margin-bottom: 38px; }}
       #lines {{ color: {ink}; font-weight: 800; text-transform: uppercase;
         font-size: {size}px; line-height: 1.0; letter-spacing: -.028em;
-        text-shadow: 0 16px 52px rgba(0,0,0,.62); }}
+        text-shadow: {shadow}; }}
       #lines .accent {{ color: {amber}; }}
       #bar {{ width: 168px; height: 9px; margin-top: 40px; border-radius: 6px;
         background: linear-gradient(90deg, {hot}, {amber});
         box-shadow: 0 0 34px rgba(255,140,50,.7); transform-origin: 0 50%; }}
       #foot {{ position: absolute; left: 92px; right: 92px; bottom: 126px;
         display: flex; align-items: center; justify-content: space-between;
-        color: rgba(255,246,233,.74); font-size: 25px; font-weight: 600;
+        color: {foot_ink}; font-size: 25px; font-weight: 600;
         letter-spacing: .16em; text-transform: uppercase; }}
       #foot .dot {{ width: 10px; height: 10px; border-radius: 50%; background: {hot};
         box-shadow: 0 0 18px {hot}; display: inline-block; margin-right: 13px;
@@ -214,13 +242,13 @@ def _fit(lines):
 
 
 def _html(spec):
+    theme = THEMES.get(str(spec.get("fmt") or "").lower(), {})
     lines = spec.get("lines") or []
     accent = spec.get("accent")
     body = "<br />".join(
         (f'<span class="accent">{html.escape(x)}</span>') if (accent and i == len(lines) - 1) else html.escape(x)
         for i, x in enumerate(lines))
     dur = float(spec.get("dur") or 2.6)
-    out = 0.34 if spec.get("kind") == "cta" else 0.30
     extra = ""
     if spec.get("kind") == "cta":
         extra = ('tl.fromTo("#lines", { scale: 1 }, { scale: 1.035, duration: ' + f"{dur - 0.6:.2f}" +
@@ -229,9 +257,11 @@ def _html(spec):
         w=W, h=H, fps=CARD_FPS, dur=f"{dur:.2f}",
         kicker=html.escape(spec.get("kicker") or ""),
         lines=body, size=_fit(lines),
-        amber=spec.get("amber") or "#ffb35c",
-        ink=spec.get("ink") or "#fff6e9",
-        hot=spec.get("hot") or "#ff7a1a",
+        amber=spec.get("amber") or theme.get("amber") or "#ffb35c",
+        ink=spec.get("ink") or theme.get("ink") or "#fff6e9",
+        hot=spec.get("hot") or theme.get("hot") or "#ff7a1a",
+        foot_ink=spec.get("foot") or theme.get("foot") or "rgba(255,246,233,.74)",
+        shadow=spec.get("shadow") or theme.get("shadow") or "0 16px 52px rgba(0,0,0,.62)",
         foot_left=html.escape(spec.get("foot_left") or ""),
         foot_right=html.escape(spec.get("foot_right") or ""),
         foot_style="" if (spec.get("foot_left") or spec.get("foot_right")) else ' style="display:none"',
@@ -323,28 +353,33 @@ def _lines(text, max_len=15, max_lines=3):
     return out or ["SIN TITULO"]
 
 
-def wrap(segs, audio, words_all, *, title="", kicker="", foot_left="", foot_right="Mira hasta el final",
-         work, intro_dur=2.6, outro_dur=2.4, cta="Sígueme para la siguiente", log=print):
+def wrap(segs, audio, words_all, *, title="", kicker="", handle="", foot_left="",
+         foot_right="Mira hasta el final", fmt="cine", work, intro_dur=2.6, outro_dur=2.4,
+         cta="Sígueme para la siguiente", log=print):
     """Mete tarjeta de gancho al inicio y de cierre al final.
 
-    Modifica las listas del montaje (`segs`, `audio`) y corre los tiempos de
+    `fmt` elige la paleta del formato viral (misterio, historia, ciencia, dinero, 3d,
+    cine). Modifica las listas del montaje (`segs`, `audio`) y corre los tiempos de
     `words_all` para que los subtítulos sigan cuadrando. Devuelve (intro, outro)
     en segundos; (0, 0) si no se pudo.
     """
     if not available():
         return 0.0, 0.0
-    handle = (kicker or getattr(config, "WATERMARK_TEXT", "") or "").strip()
+    theme = THEMES.get(str(fmt or "cine").lower(), THEMES["cine"])
+    watermark = (handle or getattr(config, "WATERMARK_TEXT", "") or "").strip()
+    label = (kicker or theme.get("kicker") or watermark.lstrip("@") or "").strip()
     hook = _sentences(title, 7) or "Mira esto"
     intro = render_card({
-        "kind": "hook", "dur": intro_dur, "lines": _lines(hook),
-        "accent": True, "kicker": handle.lstrip("@")[:22],
-        "foot_left": foot_left, "foot_right": foot_right,
-        "look": "warm", "seed": 11,
+        "kind": "hook", "dur": intro_dur, "lines": _lines(hook), "fmt": fmt,
+        "accent": True, "kicker": label[:24],
+        "foot_left": foot_left, "foot_right": foot_right or watermark,
+        "look": theme["look"], "seed": 11,
     }, work, log=log)
     closer = render_card({
         "kind": "cta", "dur": outro_dur,
-        "lines": _lines(cta, max_len=14, max_lines=2),
-        "accent": True, "kicker": handle, "look": "ember", "seed": 23,
+        "lines": _lines(cta, max_len=14, max_lines=2), "fmt": fmt,
+        "accent": True, "kicker": (watermark or theme.get("kicker") or "")[:24],
+        "look": theme["cta_look"], "seed": 23,
         "foot_left": "", "foot_right": "",
     }, work, log=log)
 

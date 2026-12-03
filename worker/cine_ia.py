@@ -18,6 +18,7 @@ from pathlib import Path
 import agnes
 import config
 import db
+import extras
 import hyperframes
 import jobq
 import logx
@@ -323,7 +324,7 @@ def build(plan, voice, work, st=None, alive=None):
     if (os.environ.get("CINE_CARDS") or "1").strip().lower() not in ("0", "off", "no", "false"):
         st.begin("tarjetas")
         hyperframes.wrap(segs, audio, words_all, title=plan.get("title") or "",
-                         foot_left="Historia", work=work, log=print)
+                         fmt="cine", foot_left="Cine IA", work=work, log=print)
 
     st.begin("montaje")
     listing = work / "video.txt"
@@ -349,6 +350,7 @@ def build(plan, voice, work, st=None, alive=None):
           "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
           "-shortest", "-movflags", "+faststart", plain.name], cwd=work)
     final = _music(plain, work, total)
+    extras.qa_report(final)
     return final, words_all, total
 
 

@@ -122,8 +122,10 @@ def _wrap(draw, text, font, width):
 def compose(frame, title, out, style=None):
     """Pone degradado y título (en mayúsculas, con la palabra más larga resaltada) sobre el cuadro. style = nombre de STYLES."""
     from PIL import Image, ImageDraw
+    import extras
     st = style_of(style)
     im = Image.open(frame).convert("RGB").resize((W, H))
+    im = extras.thumb_plate(im)   # sujeto nítido y fondo desenfocado (rembg), si está
     grad = Image.new("L", (1, H))
     for y in range(H):
         # la parte de abajo queda casi negra: así tapa los subtítulos que ya trae el cuadro y el título se lee siempre

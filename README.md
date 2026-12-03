@@ -28,8 +28,9 @@ Si vienes de una instalación antigua, ejecuta `supabase/0017_transform.sql` y
 
 ## Complementos (gratis y sin GPU)
 - **Cine IA** (`worker/cine_ia.py` + `worker/agnes.py`): short cinematográfico con clips de video IA, voz, subtítulos y música.
-- **Tarjetas animadas** (`worker/hyperframes.py`): gancho al inicio y cierre con HTML+GSAP renderizado a MP4 por HyperFrames (Apache-2.0, solo CPU).
+- **Tarjetas animadas** (`worker/hyperframes.py`): gancho al inicio y cierre con HTML+GSAP renderizado a MP4 por HyperFrames (Apache-2.0, solo CPU). Entran en **todos los formatos**, cada uno con su paleta.
 - **Motor 3D** (`worker/three_d.py`): escenas 3D propias con órbita, dolly-in y luces, sin APIs de pago.
+- **Extras** (`worker/extras.py`): rembg para miniaturas, PySceneDetect para los cortes del directo, kokoro-onnx como voz de respaldo, demucs y moondream opcionales.
 
 La lista completa de proyectos evaluados (estrellas, licencia, coste real y veredicto) está en
 `worker/COMPLEMENTOS.md`.

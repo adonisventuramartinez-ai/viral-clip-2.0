@@ -22,6 +22,7 @@ import db
 import hook as hooks
 import detect
 import energy
+import extras
 import framing
 import voices
 import original
@@ -112,6 +113,10 @@ def render_original_live(win, t, out, work):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=max(900, int((t["end"] - t["mstart"]) * 8)))
     if r.returncode != 0 or not norm.exists():
         raise RuntimeError("No pude normalizar el clip en vivo: " + (r.stderr or "")[-300:])
+    # Demucs (opcional, LIVE_DEMUCS=1): voz más clara y música de fondo más baja.
+    clean = None
+    if extras._env("LIVE_DEMUCS", "0"):
+        clean = extras.clean_voice(norm, norm.with_name(norm.stem + "_voz.mp4"))
     ocfg = original.load(Path(work), content_type=str((t.get("profile") or {}).get("name") or "podcast"))
     ocfg.update({"intro": "cold", "narrate": True, "meter": False, "poll": True})
     lo = float(t["mstart"]) - float(t["base"])
@@ -137,7 +142,7 @@ def render_original_live(win, t, out, work):
         wm = {"text": config.WATERMARK_TEXT, "pos": config.WATERMARK_POS,
               "size": config.WATERMARK_SIZE, "opacity": config.WATERMARK_OPACITY}
     try:
-        original.wrap_clip(norm, ex, out, Path(work), ocfg,
+        original.wrap_clip(clean or norm, ex, out, Path(work), ocfg,
                            score=int((t.get("m") or {}).get("score") or 75),
                            hook=t.get("hook") if ocfg["intro"] == "cold" else None,
                            preset="ultrafast", fast=True, subs=caps, watermark=wm)
@@ -146,6 +151,8 @@ def render_original_live(win, t, out, work):
         shutil.copy(norm, out)
     finally:
         norm.unlink(missing_ok=True)
+        if clean is not None:
+            clean.unlink(missing_ok=True)
         if caps is not None:
             caps.unlink(missing_ok=True)
 
@@ -433,6 +440,11 @@ def process_live(job):
             if prof["bonus"].get("motion"):
                 for i, v in enumerate(energy.scene_levels(f)):
                     lv_scene[base + i] = v
+                # PySceneDetect: cortes de escena de verdad (más finos que el cambio de píxeles)
+                try:
+                    extras._boost_scene(extras.cuts(f), base, lv_scene)
+                except Exception:  # noqa: BLE001
+                    pass
             sig = prof.get("signals") or {}
             if sig.get("combat") and config.DETECT_AUDIO:
                 shots, booms = detect.combat_seconds(f)

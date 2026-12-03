@@ -643,6 +643,15 @@ def main():
             print("Tarjetas: HyperFrames no está; los videos salen sin tarjeta.", flush=True)
     except Exception as e:  # noqa: BLE001
         print(f"Tarjetas: no disponible ({type(e).__name__}).", flush=True)
+    try:
+        import extras
+        st = extras.status()
+        listos = [k for k, v in st.items() if v]
+        faltan = [k for k, v in st.items() if not v]
+        print(f"Complementos: {', '.join(listos) or 'ninguno'}"
+              + (f" · faltan: {', '.join(faltan)}" if faltan else ""), flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"Complementos: no disponible ({type(e).__name__}).", flush=True)
     print("Worker listo (encuadres, directos con chat, Modo Transformar y Crear con IA), esperando trabajos…", flush=True)
     if config.RECOVER_ON_START:
         try:

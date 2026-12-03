@@ -160,6 +160,10 @@ export default function CrearIA() {
         Elige un formato, escribe el tema (o pega el guion) y el worker arma el short vertical de{" "}
         <b>1080×1920</b> con <b>gancho al inicio</b>, voz, escenas y subtítulos palabra por palabra.
       </p>
+      <p className="sub" style={{ marginTop: -6 }}>
+        Todos los formatos abren con una <b>tarjeta de gancho animada</b> y cierran con una
+        <b> tarjeta final</b>, cada uno con su propia paleta. No hay que activar nada.
+      </p>
 
       {/* ---------------- 1. FORMATO ---------------- */}
       <h2 style={{ fontSize: 16, margin: "4px 0 12px", color: "var(--muted)" }}>1 · Formato</h2>

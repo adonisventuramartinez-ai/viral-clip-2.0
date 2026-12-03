@@ -19,6 +19,7 @@ from pathlib import Path
 
 import config
 import db
+import extras
 import jobq
 import logx
 
@@ -607,7 +608,22 @@ def _tts_retry(text, voice, mp3):
         except Exception as e:  # noqa: BLE001
             last = e
             print(f"  Voz: intento {attempt} falló ({type(e).__name__}: {str(e)[:90]})", flush=True)
-    raise RuntimeError(f"No pude generar la voz con edge-tts: {str(last)[:160]}")
+    # Respaldo offline: kokoro-onnx (si está instalado). No depende de internet.
+    try:
+        import extras
+        wav = mp3.with_suffix(".wav")
+        words = extras.tts(text, voice, wav)
+        if words and wav.exists():
+            r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav),
+                                "-c:a", "libmp3lame", "-b:a", "128k", str(mp3)],
+                               capture_output=True, timeout=180)
+            wav.unlink(missing_ok=True)
+            if r.returncode == 0 and mp3.exists() and mp3.stat().st_size > 1000:
+                print("  Voz: edge-tts falló, usé kokoro-onnx (respaldo offline)", flush=True)
+                return words
+    except Exception as e:  # noqa: BLE001
+        last = e
+    raise RuntimeError(f"No pude generar la voz (edge-tts ni kokoro): {str(last)[:160]}")
 
 
 # ----------------------------------------------------------------------------- proceso
@@ -648,12 +664,15 @@ def build(plan, fmt, voice, work, st=None, alive=None):
         cursor += d
         print(f"    escena {i + 1}/{len(scenes)}: {d:.1f}s · {sc['texto'][:34]}", flush=True)
 
-    # Tarjeta de gancho y de cierre (opcional: STORY_CARDS=1). En 3D no, ya trae su propia entrada.
-    cards = (os.environ.get("STORY_CARDS") or "0").strip().lower() in ("1", "true", "si", "sí", "yes")
-    if cards and fmt != "3d" and hyperframes is not None:
+    # Tarjeta de gancho y de cierre con la paleta del formato (STORY_CARDS=0 las apaga).
+    cards = (os.environ.get("STORY_CARDS") or "1").strip().lower() in ("1", "true", "si", "sí", "yes")
+    if cards and hyperframes is not None:
         st.begin("tarjetas")
         hyperframes.wrap(segs, audio, words_all, title=plan.get("title") or "",
-                         foot_left="Historia", work=work)
+                         kicker=FORMATS[fmt]["kicker"], fmt=fmt,
+                         foot_left=FORMATS[fmt]["label"],
+                         foot_right=getattr(config, "WATERMARK_TEXT", "") or "Mira hasta el final",
+                         work=work)
 
     st.begin("montaje")
     listing = work / "video.txt"
@@ -680,6 +699,7 @@ def build(plan, fmt, voice, work, st=None, alive=None):
                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
                     "-shortest", "-movflags", "+faststart", final.name],
                    cwd=work, check=True, timeout=1800)
+    extras.qa_report(final)
     return final, words_all, total
 
 

@@ -1,0 +1,14 @@
+"""Complementos pesados (opcionales). La imagen normal NO los instala porque la
+VM del worker tiene 4 GB de RAM: demucs y moondream se comerían la memoria.
+
+Con más RAM (8 GB o más):
+  pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-extra.txt
+  LIVE_DEMUCS=1     # separa voz/música en los clips de directo
+  QA_MOONDREAM=1    # revisa cuadros y avisa si una escena salió negra
+"""
+demucs>=4.0.1
+torch
+torchaudio
+transformers>=4.44
+accelerate
+sentencepiece

@@ -30,6 +30,10 @@ with tempfile.TemporaryDirectory() as td:
     work = Path(td)
     hf._plate(work / "plate.jpg", look="warm", seed=3)
     check("placa generada", (work / "plate.jpg").stat().st_size > 30000)
+    for look in hf.LOOKS:
+        p = work / f"plate_{look}.jpg"
+        hf._plate(p, look=look, seed=5)
+        check(f"placa {look}", p.exists() and p.stat().st_size > 30000)
 
     spec = {"kind": "hook", "dur": 2.6, "lines": ["NADIE CREYÓ", "QUE PODÍA", "HACERLO"],
             "accent": True, "kicker": "EL CONTENI2", "foot_left": "Historia"}
@@ -39,6 +43,23 @@ with tempfile.TemporaryDirectory() as td:
         check(f"html trae {needle}", needle in html)
     check("acento en la última línea", 'class="accent">HACERLO' in html)
     check("texto escapado", "&lt;" in hf._html({**spec, "lines": ["<script>"]}))
+
+# ---- un tema por formato viral (mismas paletas que storyvideo.py)
+import storyvideo  # noqa: E402
+for fmt in storyvideo.FORMATS:
+    check(f"tema {fmt}", fmt in hf.THEMES)
+    check(f"look {fmt}", hf.THEMES[fmt]["look"] in hf.LOOKS)
+    check(f"cta look {fmt}", hf.THEMES[fmt]["cta_look"] in hf.LOOKS)
+check("historia usa tinta oscura", "#22303c" in hf._html({**spec, "fmt": "historia"}))
+check("ciencia usa cian", "#39e6ff" in hf._html({**spec, "fmt": "ciencia"}))
+
+# ---- extras: no revienta aunque falten modelos
+import extras  # noqa: E402
+st = extras.status()
+check("extras.status devuelve las 5 claves", set(st) == {"cortes", "miniatura", "voz", "audio", "QA"})
+t = extras._times("uno dos tres", 3.0)
+check("tiempos de kokoro: 3 palabras", len(t) == 3)
+check("tiempos de kokoro: no pasan del total", t[-1]["end"] <= 3.0 + 1e-6 and t[0]["start"] == 0)
 
 # ---- disponibilidad: no revienta aunque no esté Node
 av = hf.available()

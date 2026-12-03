@@ -12,3 +12,8 @@ opencv-python-headless
 edge-tts
 gTTS
 Pillow
+# Complementos livianos (sin GPU): cortes de escena, miniatura y voz de respaldo
+scenedetect>=0.6.4
+rembg>=2.0.60
+onnxruntime>=1.18
+kokoro-onnx>=0.4.9

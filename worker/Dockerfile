@@ -4,7 +4,7 @@ FROM python:3.11-slim
 COPY --from=node:22-slim /usr/local /usr/local
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg espeak-ng fonts-dejavu-core fonts-montserrat ca-certificates git \
+ && apt-get install -y --no-install-recommends ffmpeg espeak-ng fonts-dejavu-core fonts-montserrat ca-certificates git curl \
  && apt-get install -y --no-install-recommends \
       libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
       libatspi2.0-0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \
@@ -26,6 +26,27 @@ RUN hyperframes browser ensure || echo "aviso: Chrome se bajará en el primer re
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+
+# Complementos livianos: el modelo de rembg (recorte) y la voz offline de kokoro
+# quedan horneados para que el primer trabajo no espere una descarga.
+RUN python -c "from rembg import new_session; new_session('u2netp')" \
+ && echo "aviso: rembg listo" || echo "aviso: rembg se bajará en el primer uso"
+ENV KOKORO_MODEL=/opt/kokoro/kokoro-v1.0.onnx \
+    KOKORO_VOICES=/opt/kokoro/voices-v1.0.bin
+RUN mkdir -p /opt/kokoro \
+ && (curl -fL --retry 3 -o /opt/kokoro/kokoro-v1.0.onnx \
+       https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx \
+     && curl -fL --retry 3 -o /opt/kokoro/voices-v1.0.bin \
+       https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin) \
+     || echo "aviso: kokoro se bajará en el primer uso"
+
+# Pesados (demucs + moondream): piden torch y ~4 GB de RAM. Apagados por defecto.
+# Para prenderlos: docker build --build-arg AI_PESADO=1 ...
+ARG AI_PESADO=0
+RUN if [ "$AI_PESADO" = "1" ]; then \
+      pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchaudio \
+      && pip install --no-cache-dir demucs transformers accelerate sentencepiece; \
+    fi
 
 # yt-dlp se actualiza en CADA reconstrucción: INICIAR-WORKER pasa la fecha/hora en YTDLP_BUST, así Docker
 # no reutiliza una versión vieja guardada en caché (YouTube cambia casi cada semana).
