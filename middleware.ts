@@ -21,6 +21,7 @@ export async function middleware(req: NextRequest) {
     "/api/login",
     "/api/registro",
     "/api/logout",
+    "/api/version",      // qué commit está desplegado: público y sin datos sensibles
     "/api/cron",
     "/api/fb/cron",
     "/api/fb/health",   // monitor de disponibilidad: pública y mínima, sin datos sensibles
