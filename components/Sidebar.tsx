@@ -8,6 +8,7 @@ const I = (d: string) => (
 
 // [ruta, etiqueta, icono]
 const items: [string, string, React.ReactNode][] = [
+  ["/panel", "Centro de mando", I("M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 8h6V4h-6z")],
   ["/crear", "Proyecto", I("M4 5h16v14H4zM4 9h16M9 5v14")],
   ["/crear-ia", "Crear con IA", I("M5 19l10-10M15 5l1-3 1 3 3 1-3 1-1 3-1-3-3-1zM4 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1z")],
   ["/analizar", "Analizar video", I("M4 5h16v14H4zM10 9l5 3-5 3z")],
@@ -25,6 +26,9 @@ const items: [string, string, React.ReactNode][] = [
   ["/editor", "Editor", I("M4 20h16M6 16l9-9 3 3-9 9H6zM14 6l3-3 3 3-3 3")],
   ["/resumen", "Crear resumen", I("M4 4h16v16H4zM8 8h8M8 12h8M8 16h5")],
   ["/en-vivo", "En vivo", I("M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7.5 7.5a6 6 0 0 0 0 9M16.5 7.5a6 6 0 0 1 0 9M4.5 4.5a10 10 0 0 0 0 15M19.5 4.5a10 10 0 0 1 0 15")],
+  ["/actividad", "Actividad", I("M3 12h4l2-5 3 10 2-5h5")],
+  ["/salud", "Salud", I("M12 21s-7-4.4-9.5-9A5 5 0 0 1 12 6a5 5 0 0 1 9.5 6c-2.5 4.6-9.5 9-9.5 9z")],
+  ["/atajos", "Atajos", I("M4 7h16v10H4zM8 11h.01M12 11h.01M16 11h.01M8 14h8")],
   ["/ajustes", "Ajustes IA", I("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 1a7 7 0 0 0-2-1l-.5-2h-5L9 8a7 7 0 0 0-2 1L5 8l-2 4 2 1a7 7 0 0 0 0 2l-2 1 2 4 2-1a7 7 0 0 0 2 1l.5 2h5l.5-2a7 7 0 0 0 2-1l2 1 2-4-2-1")],
 ];
 
@@ -38,7 +42,7 @@ export default function Sidebar() {
         <div style={{ fontSize: 9, color: "var(--muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginTop: 2 }}>ClipForge</div>
       </div>
       {items.map(([href, label, icon]) => (
-        <Link key={href} href={href} className={path.startsWith(href) ? "on" : ""}>
+        <Link key={href} href={href} className={path === href || path.startsWith(`${href}/`) ? "on" : ""}>
           {icon}
           {label}
         </Link>

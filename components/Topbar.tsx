@@ -3,6 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
+import ThemeToggle from "@/components/ThemeToggle";
+import WorkerBadge from "@/components/WorkerBadge";
 import { useMe } from "@/lib/useMe";
 
 const DONATE = process.env.NEXT_PUBLIC_DONATE_URL || "";
@@ -70,6 +72,13 @@ export default function Topbar() {
   return (
     <header className="topbar">
       <Link href="/crear" className="logo" style={{ fontWeight: 700, fontSize: 20 }}>⚡ Clip<b>Forge</b></Link>
+      <button type="button" className="pill ghost" title="Buscar (Ctrl+K)" aria-label="Buscar en ClipForge"
+        onClick={() => window.dispatchEvent(new Event("cf-palette"))}
+        style={{ fontSize: 13, gap: 8, padding: "6px 12px" }}>
+        🔎 <span style={{ color: "var(--muted)" }}>Buscar…</span> <kbd className="kbd">Ctrl K</kbd>
+      </button>
+      <WorkerBadge />
+      <ThemeToggle />
       {DONATE && <a href={DONATE} target="_blank" rel="noreferrer" className="pill green">♥ Donar</a>}
       {me && (
         <div style={{ position: "relative", marginLeft: "auto" }}>

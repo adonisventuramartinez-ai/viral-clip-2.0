@@ -625,3 +625,45 @@ code { font-family: ui-monospace, monospace; background: rgba(11, 15, 22, 0.8); 
 
 /* Smooth transitions for all interactive elements */
 button, a, input, select, textarea { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+/* ===== Utilidades nuevas (diciembre 2026) ===== */
+.kbd {
+  display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 10px; line-height: 16px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); color: var(--muted);
+  font-family: inherit; white-space: nowrap;
+}
+.sk {
+  background: linear-gradient(100deg, rgba(120, 135, 190, 0.10) 20%, rgba(120, 135, 190, 0.22) 40%, rgba(120, 135, 190, 0.10) 60%);
+  background-size: 220% 100%;
+  animation: cf-sk 1.3s ease-in-out infinite;
+}
+@keyframes cf-sk { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.btn.danger, .pill.danger { color: var(--red2); border-color: rgba(244, 63, 94, 0.45); }
+.btn[data-armed] { color: var(--orange); border-color: rgba(245, 158, 11, 0.55); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* ===== Tema claro (opcional, se elige en la barra superior) ===== */
+html[data-theme="claro"] {
+  --bg: #f4f6fb;
+  --bg2: #e9edf6;
+  --panel: rgba(255, 255, 255, 0.92);
+  --panel2: rgba(255, 255, 255, 0.98);
+  --line: rgba(30, 40, 80, 0.16);
+  --line2: rgba(30, 40, 80, 0.10);
+  --text: #10182b;
+  --muted: #43506b;
+  --muted2: #64708a;
+  --shadow: 0 8px 28px rgba(20, 30, 60, 0.10);
+  --shadow-lg: 0 16px 44px rgba(20, 30, 60, 0.14);
+}
+html[data-theme="claro"] body { background: var(--bg); color: var(--text); }
+html[data-theme="claro"] .side,
+html[data-theme="claro"] .topbar { background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 18px rgba(20, 30, 60, 0.08); }
+html[data-theme="claro"] .card,
+html[data-theme="claro"] .stat { background: var(--panel); }
+html[data-theme="claro"] .kbd { background: rgba(20, 30, 60, 0.06); }
+html[data-theme="claro"] input,
+html[data-theme="claro"] select,
+html[data-theme="claro"] textarea { color: var(--text); background: rgba(255, 255, 255, 0.9); }
+html[data-theme="claro"] ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.35); }

@@ -49,5 +49,14 @@ export async function GET() {
   const { data: src } = await db.from("sources").select("id,kind,status,created_at,jobs(status,type)").order("created_at", { ascending: false }).limit(5);
   const fuentes = (src ?? []).map((x) => ({ id: String(x.id).slice(0, 8), kind: x.kind, status: x.status, jobs: x.jobs }));
 
-  return NextResponse.json({ ok, proyecto, workerHaceSeg, workerVisto, env, tablas, bucketClips, jobsPorEstado, fuentes, ultimosErrores: errores ?? [] });
+  return NextResponse.json({
+    ok, proyecto, workerHaceSeg, workerVisto, env, tablas, bucketClips, jobsPorEstado, fuentes,
+    ultimosErrores: errores ?? [],
+    // Datos de la versión desplegada (para saber si Vercel ya cogió el último commit).
+    version: process.env.NEXT_PUBLIC_APP_VERSION || "2.0",
+    commit: (process.env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 7) || "local",
+    env_vercel: process.env.VERCEL_ENV || process.env.NODE_ENV,
+    node: process.version,
+    revisado: new Date().toISOString(),
+  });
 }
