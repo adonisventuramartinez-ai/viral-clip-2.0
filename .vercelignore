@@ -1,5 +1,6 @@
 # Esta web se despliega completa desde la raíz. El worker es Python/Docker y no va en Vercel.
-worker/
+# La barra inicial es importante: sin ella también excluía app/api/worker/.
+/worker/
 
 # Archivos de configuración local / secretos nunca se suben al deploy.
 .env*
