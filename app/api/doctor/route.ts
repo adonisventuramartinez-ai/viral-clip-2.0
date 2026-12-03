@@ -24,13 +24,15 @@ export async function GET() {
   env("ENCRYPTION_KEY", false);
   env("ADMIN_PASSWORD", false);
 
-  // La llave pública debe ser publishable (sb_publishable_…) en este proyecto.
+  // La llave pública debe ser publishable (sb_publishable_…) o un JWT anon del mismo proyecto.
   const anon = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+  const tipoAnon = !anon ? "sin llave" : anon.startsWith("sb_publishable_") ? "publishable"
+    : anon.startsWith("eyJ") ? "JWT anon" : "formato desconocido";
   checks.push({
     nombre: "Tipo de llave pública",
-    ok: !anon || anon.startsWith("sb_publishable_"),
-    nivel: !anon ? "warn" : anon.startsWith("sb_publishable_") ? "ok" : "warn",
-    detalle: !anon ? "sin llave" : anon.startsWith("sb_publishable_") ? "publishable" : "no parece publishable",
+    ok: !anon || anon.startsWith("sb_publishable_") || anon.startsWith("eyJ"),
+    nivel: !anon ? "warn" : anon.startsWith("sb_publishable_") || anon.startsWith("eyJ") ? "ok" : "warn",
+    detalle: tipoAnon,
   });
 
   for (const driver of ["STORAGE_DRIVER"]) {
@@ -49,7 +51,8 @@ export async function GET() {
     "accounts", "connections", "posts", "autopiloto_publicaciones", "rate_limit",
   ];
   const resultados = await Promise.all(tablas.map(async (t) => {
-    const { error } = await db.from(t).select("id", { head: true, count: "exact" }).limit(1);
+    // Algunas tablas no tienen columna "id": se cuenta con "*" para no dar falsos errores.
+    const { error } = await db.from(t).select("*", { head: true, count: "exact" }).limit(1);
     return { t, ok: !error, error: error?.message };
   }));
   for (const r of resultados) {
