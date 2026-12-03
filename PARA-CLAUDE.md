@@ -275,6 +275,16 @@ cuánto hace que se vio el worker y en qué proyecto de Supabase está conectado
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` actualizada con la publishable y redeploy hecho.
 - Worker **healthy**, latido escribiendo bien; se cambió el cliente a HTTP/1.1 con reintento
   para eliminar los avisos de `ConnectionTerminated`.
+- Panel nuevo: **Centro de mando** (`/panel`), **Salud** (`/salud`), **Actividad**
+  (`/actividad`), **Atajos** (`/atajos`), buscador global (Ctrl+K), chip del worker y
+  tema claro/oscuro. Ver `CHANGELOG.md`.
+- API nueva de mantenimiento: `/api/stats`, `/api/doctor`, `/api/activity`, `/api/version`,
+  `/api/worker`, `/api/clips/export`, `/api/clips/facets`, `/api/clips/search`,
+  `/api/clips/bulk`, `/api/jobs/requeue`, `/api/jobs/clear`.
+- `worker/maintenance.py`: limpieza conservadora de `work/` y `logs/` (informe por defecto;
+  `--apply` para borrar). Probada con `test_maintenance.py` (12 checks).
+- Ojo con `.vercelignore`: el patrón va como `/worker/` (con barra inicial) para no excluir
+  `app/api/worker/` del deploy de Vercel.
 - Pendiente: probar un short corto de cada formato (misterio, ciencia, dinero, 3D) con
   tarjetas activas y validar la estética a ojo (no hay proveedor de visión disponible).
 
