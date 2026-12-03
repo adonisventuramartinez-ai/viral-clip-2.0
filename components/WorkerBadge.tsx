@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { fetchJSON } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 
-type Salud = { workerHaceSeg?: number | null; workerVisto?: string | null; ok?: boolean };
+type Salud = { haceSeg?: number | null; visto?: string | null; online?: boolean };
 
 /** Chip en la barra superior: verde si el worker dio señales hace < 2 min. */
 export default function WorkerBadge() {
@@ -15,11 +15,12 @@ export default function WorkerBadge() {
     let alive = true;
     async function load() {
       try {
-        const j = await fetchJSON<Salud>("/api/health");
+        // Endpoint ligero: no recorre jobs ni tablas como /api/health.
+        const j = await fetchJSON<Salud>("/api/worker");
         if (!alive) return;
-        setVisto(j.workerVisto ?? null);
-        const s = Number(j.workerHaceSeg);
-        if (!j.workerVisto || !Number.isFinite(s)) setEstado("sin");
+        setVisto(j.visto ?? null);
+        const s = Number(j.haceSeg);
+        if (!j.visto || !Number.isFinite(s)) setEstado("sin");
         else if (s < 120) setEstado("vivo");
         else if (s < 900) setEstado("lento");
         else setEstado("apagado");
