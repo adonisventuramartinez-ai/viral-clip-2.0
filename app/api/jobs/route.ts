@@ -227,3 +227,51 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ ok: true, source_id: source.id, kind });
 }
+
+// GET /api/jobs?status=error&limit=80 → trabajos recientes para /trabajos.
+// Solo lectura: no toca la cola. Los contadores son globales (no dependen del filtro).
+const ESTADOS = ["queued", "running", "error", "done", "cancelled"];
+
+export async function GET(req: Request) {
+  const db = serverClient();
+  if (!db) return NextResponse.json({ demo: true, jobs: [], counts: { queued: 0, running: 0, error: 0, done: 0 } });
+
+  const url = new URL(req.url);
+  const status = String(url.searchParams.get("status") || "");
+  const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit")) || 80));
+
+  try {
+    let q = db
+      .from("jobs")
+      .select("id,type,status,attempts,max_attempts,last_error,created_at,locked_at,run_after,source_id,sources(title)");
+    if (ESTADOS.includes(status)) q = q.eq("status", status);
+    const { data, error } = await q.order("created_at", { ascending: false }).limit(limit);
+    if (error) throw error;
+
+    const cuenta = async (s: string) => {
+      const { count } = await db.from("jobs").select("id", { count: "exact", head: true }).eq("status", s);
+      return count ?? 0;
+    };
+    const [queued, running, errorN, done] = await Promise.all([
+      cuenta("queued"), cuenta("running"), cuenta("error"), cuenta("done"),
+    ]);
+
+    const jobs = (data ?? []).map((j: any) => ({
+      id: j.id,
+      type: j.type,
+      status: j.status,
+      attempts: j.attempts ?? 0,
+      max_attempts: j.max_attempts ?? 3,
+      last_error: j.last_error ?? null,
+      created_at: j.created_at ?? null,
+      locked_at: j.locked_at ?? null,
+      run_after: j.run_after ?? null,
+      source_id: j.source_id ?? null,
+      source: j.sources?.title ?? null,
+    }));
+
+    return NextResponse.json({ jobs, counts: { queued, running, error: errorN, done } });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
+}

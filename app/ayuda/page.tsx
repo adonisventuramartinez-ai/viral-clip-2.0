@@ -10,6 +10,7 @@ const PASOS = [
   { href: "/comparar", label: "Comparar clips", text: "Pon hasta 4 lado a lado y publica primero el de mejor score." },
   { href: "/programas", label: "Programas o Calendario", text: "Elige hora y revisa la semana completa antes de publicar." },
   { href: "/panel", label: "Centro de mando", text: "Confirma que el worker está vivo y que no hay errores en cola." },
+  { href: "/trabajos", label: "Trabajos del worker", text: "Si algo falló, mira el error y reintenta. Los directos no se tocan." },
 ];
 
 const FAQ: { q: string; a: string; href?: string; cta?: string }[] = [
@@ -52,9 +53,9 @@ const FAQ: { q: string; a: string; href?: string; cta?: string }[] = [
     href: "/salud", cta: "Salud del sistema",
   },
   {
-    q: "Un trabajo quedó colgado, ¿lo reencolo?",
-    a: "Sí, desde el Centro de mando. El botón reencola trabajos colgados y excluye los directos (record) para no grabar dos veces.",
-    href: "/panel", cta: "Abrir Centro de mando",
+    q: "Un trabajo quedó colgado o dio error, ¿qué hago?",
+    a: "Entra a Trabajos del worker: ves qué está corriendo, el error exacto y puedes reintentar o borrar. Los directos (record) no se reintentan desde ahí para no grabar dos veces. Para colgados usa Reencolar en el Centro de mando.",
+    href: "/trabajos", cta: "Ver trabajos",
   },
   {
     q: "¿Dónde están los atajos de teclado?",

@@ -10,6 +10,12 @@ const EXTRA = [
   { href: "/laboratorio", label: "Laboratorio viral: captions, ideas y score", group: "Acción" },
   { href: "/calendario", label: "Calendario de clips programados", group: "Acción" },
   { href: "/comparar", label: "Comparar clips lado a lado", group: "Acción" },
+  { href: "/trabajos", label: "Trabajos del worker: cola, errores y reintentos", group: "Acción" },
+  { href: "/top", label: "Top global de la comunidad", group: "Comunidad" },
+  { href: "/clipeadores", label: "Ranking de clipeadores", group: "Comunidad" },
+  { href: "/sugerencias", label: "Sugerencias de la comunidad", group: "Comunidad" },
+  { href: "/donadores", label: "Donadores", group: "Comunidad" },
+  { href: "/almacenamiento", label: "Almacenamiento y espacio usado", group: "Sistema" },
 ];
 
 export default function CommandPalette() {

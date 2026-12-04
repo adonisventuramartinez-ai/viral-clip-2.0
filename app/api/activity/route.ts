@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   const limit = Math.min(60, Math.max(5, Number(new URL(req.url).searchParams.get("limit")) || 30));
 
   const [jobs, clips, notis, sources] = await Promise.all([
-    db.from("jobs").select("id,type,status,error,created_at,updated_at").order("created_at", { ascending: false }).limit(limit),
+    db.from("jobs").select("id,type,status,last_error,created_at").order("created_at", { ascending: false }).limit(limit),
     db.from("clips").select("id,title,viral_score,publish_status,created_at").order("created_at", { ascending: false }).limit(limit),
     db.from("notificaciones").select("id,titulo,cuerpo,tipo,creado_en").order("creado_en", { ascending: false }).limit(limit),
     db.from("sources").select("id,title,status,created_at").order("created_at", { ascending: false }).limit(limit),
@@ -27,10 +27,10 @@ export async function GET(req: Request) {
       id: `job-${j.id}`,
       tipo: "trabajo",
       titulo: `${j.type} · ${j.status}`,
-      detalle: j.error || null,
+      detalle: j.last_error || null,
       estado: j.status,
       cuando: j.created_at,
-      href: j.type === "record" ? "/en-vivo" : "/cola",
+      href: j.type === "record" ? "/en-vivo" : "/trabajos",
     });
   }
   for (const c of clips.data ?? []) {

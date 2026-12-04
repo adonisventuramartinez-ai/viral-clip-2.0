@@ -17,6 +17,7 @@ export default function GlobalKeys() {
     "g m": () => router.push("/miniaturas"),
     "g k": () => router.push("/comparar"),
     "g d": () => router.push("/calendario"),
+    "g t": () => router.push("/trabajos"),
     "g s": () => router.push("/salud"),
     "g q": () => router.push("/cola"),
     "?": () => router.push("/atajos"),

@@ -77,9 +77,9 @@ export default function PanelPage() {
         <StatCard label="Clips" value={compact(c.clips ?? 0)} hint={`${compact(c.clipsSemana ?? 0)} en 7 días`} href="/biblioteca" />
         <StatCard label="Públicos" value={compact(c.clipsPublicos ?? 0)} hint="visibles en el feed" tone="cyan" />
         <StatCard label="Programados" value={compact(c.clipsProgramados ?? 0)} hint="esperando hora" tone="green" />
-        <StatCard label="En cola" value={compact(c.jobsQueued ?? 0)} hint="trabajos esperando" tone="orange" href="/cola" />
-        <StatCard label="Corriendo" value={compact(c.jobsRunning ?? 0)} hint="ahora mismo" tone="cyan" href="/cola" />
-        <StatCard label="Con error" value={compact(c.jobsError ?? 0)} hint="para revisar" tone="red" href="/cola" />
+        <StatCard label="En cola" value={compact(c.jobsQueued ?? 0)} hint="trabajos esperando" tone="orange" href="/trabajos" />
+        <StatCard label="Corriendo" value={compact(c.jobsRunning ?? 0)} hint="ahora mismo" tone="cyan" href="/trabajos" />
+        <StatCard label="Con error" value={compact(c.jobsError ?? 0)} hint="para revisar" tone="red" href="/trabajos" />
         <StatCard label="Fuentes" value={compact(c.sources ?? 0)} hint="videos y directos" />
         <StatCard label="Publicaciones" value={compact(c.posts ?? 0)} hint="historial" tone="green" />
       </div>
@@ -119,6 +119,7 @@ export default function PanelPage() {
             </button>
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+            <Link href="/trabajos" className="btn sm ghost">Ver trabajos</Link>
             <Link href="/crear-ia" className="btn sm">Crear un short</Link>
             <Link href="/laboratorio" className="btn sm ghost">Laboratorio viral</Link>
             <Link href="/miniaturas" className="btn sm ghost">Miniaturas</Link>

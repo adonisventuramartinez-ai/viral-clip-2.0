@@ -94,3 +94,22 @@
 
 - /ayuda reescrita: flujo recomendado en 7 pasos, 10 preguntas frecuentes y reglas de la casa.
 - Comparar: boton para copiar un enlace con los clips ya elegidos.
+## Diciembre 2026 - trabajos del worker y limpieza
+
+### Nuevo: /trabajos
+- Consola de trabajos: en cola, corriendo, con error y hechos, con auto-refresco cada 10 s.
+- Muestra tipo, fuente, intentos, hora y el error exacto de cada trabajo.
+- Reintentar uno o todos los errores (resetea intentos); borrar solo los que fallaron.
+- Los directos (record) nunca se reintentan, para no grabar dos veces.
+- Acceso desde Centro de mando y atajo G + T.
+
+### Arreglos
+- /api/jobs/requeue usaba una columna inexistente ("error"); ahora usa "last_error". El boton Reencolar colgados del panel vuelve a funcionar.
+- /api/activity leia columnas inexistentes en jobs y se perdian los eventos de trabajos; corregido.
+- La barra lateral ahora sale de lib/nav.ts, la misma lista del buscador: ninguna pagina nueva queda sin acceso.
+- Eliminado components/Nav.tsx (codigo muerto del duplicado viejo dentro de worker/).
+- tsconfig raiz ya no revisa worker/ (su app legacy tiene su propio tsconfig).
+
+### Extra
+- Boton de favorito en cada tarjeta de clip, conectado al filtro "Solo favoritos".
+- Buscador global (Ctrl+K) incluye comunidad y almacenamiento.

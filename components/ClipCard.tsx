@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import FavoriteButton from "@/components/FavoriteButton";
 import type { Clip } from "@/lib/types";
 import { tagsPara } from "@/lib/social";
 
@@ -161,6 +162,7 @@ export default function ClipCard({ clip, onDeleted, onAdjusted }: { clip: Clip; 
               {copied === n ? "¡Copiado!" : `📋 ${n === "tiktok" ? "TikTok" : n === "shorts" ? "Shorts" : "Reels"}`}
             </button>
           ))}
+          <FavoriteButton id={clip.id} />
           <button className="btn sm ghost" onClick={togglePublic} title="Si está público aparece en el Top y el feed de la comunidad">
             {pub ? "🌐 Público" : "🔒 Privado"}
           </button>
