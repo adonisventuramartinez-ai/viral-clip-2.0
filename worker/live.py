@@ -233,7 +233,8 @@ def _resolve(url, quality):
         maps = ["-map", "0:v:0", "-map", "0:a:0?"]
         if not _has(fmts[0], "a"):
             print("  aviso: YouTube no confirma que este formato traiga audio; reviso al grabar.", flush=True)
-    return inputs, maps, info.get("title") or url
+    creator = (info.get("uploader") or info.get("channel") or info.get("creator") or "").strip()
+    return inputs, maps, info.get("title") or url, creator
 
 
 def _start_ffmpeg(inputs, maps, seg_dir, logf, session=1):
@@ -394,7 +395,7 @@ def process_live(job):
     ev_combat, ev_screen = set(), {}   # segundos con tiroteo/explosión y {segundo: 'WASTED'...} (Parte 3)
     waiting = {}                     # pedidos de "Clip ahora" esperando el próximo trozo: id -> {offset, since, secs}
     st = {"offset": 0.0, "last_review": 0.0, "reviews": 0, "clips": 0, "reconnects": 0,
-          "session": _next_session(seg_dir, 1), "state": "recording"}
+          "session": _next_session(seg_dir, 1), "state": "recording", "title": "", "creator": ""}
     min_session = st["session"]   # trozos de un intento anterior no se reingieren en este job
     t0 = time.time()
     stopping = False
@@ -545,7 +546,8 @@ def process_live(job):
             import viral as _viral
             texto = " ".join(str(w.get("w", "")) for w in in_clip if isinstance(w, dict))
             v = _viral.run({"title": m.get("title"), "score": m.get("score"), "hashtags": m.get("hashtags")},
-                           texto, None, max(1.0, float(end) - float(mstart)))
+                           texto, None, max(1.0, float(end) - float(mstart)),
+                           source={"title": st.get("title"), "creator": st.get("creator")})
             m["viral"] = v
             m["viral_status"] = _viral.status_for(v)
             if config.VIRAL_AUTO_TITLE and v.get("title"):
@@ -661,7 +663,8 @@ def process_live(job):
                       if s2["end"] > c["start"] and s2["start"] < c["end"]))
                      for c in chosen_all[-30:]] if (prof.get("dedupe") and config.DEDUPE) else []
             new, rej = review_window(ai_win, secs, chosen_all, st["offset"], min_score=min_score, max_new=max_new,
-                                     words=words_win, profile=prof, game=game, known_texts=known)
+                                     words=words_win, profile=prof, game=game, known_texts=known,
+                                     source={"title": st.get("title"), "creator": st.get("creator")})
             fresh = [r for r in rej if r["title"] not in seen_rej]
             seen_rej.update(r["title"] for r in fresh)
             db.save_rejected(sid, fresh)
@@ -686,7 +689,8 @@ def process_live(job):
         words_win = [w for w in all_words if w["end"] >= start - 6 and w["start"] <= end]
         if words_win:       # que no arranque a media palabra: sube al inicio de la frase más cercano
             start = max(0.0, snap.snap_start(start, words_win))
-        meta = title_for(text, fallback="Clip del directo")
+        meta = title_for(text, fallback="Clip del directo",
+                         source={"title": st.get("title"), "creator": st.get("creator")})
         m = {"start": start, "end": end, "score": 70, "title": meta["title"], "hook": meta["hook"],
              "description": meta["description"], "hashtags": meta["hashtags"],
              "reason": "Clip manual (botón Clip ahora)"}
@@ -722,7 +726,9 @@ def process_live(job):
                 return "stop"
             st["state"] = "reconnecting"
             try:
-                inputs, maps, _t = _resolve(src["url"], quality)
+                inputs, maps, _t, _c = _resolve(src["url"], quality)
+                st["title"] = st.get("title") or _t
+                st["creator"] = st.get("creator") or _c
                 st["session"] = _next_session(seg_dir, st["session"])
                 proc = _start_ffmpeg(inputs, maps, seg_dir, logf, st["session"])
                 if chat:
@@ -753,7 +759,8 @@ def process_live(job):
         st["brand"]["progress_bar"] = bool(opts.get("progress_bar"))
         render_thread = threading.Thread(target=_clip_worker, name="live-clip-render", daemon=True)
         render_thread.start()
-        inputs, maps, title = _resolve(src["url"], quality)
+        inputs, maps, title, creator = _resolve(src["url"], quality)
+        st["title"], st["creator"] = title, creator
         proc = _start_ffmpeg(inputs, maps, seg_dir, logf, st["session"])
         db.set_source(sid, title=title, status="recording")
         print(f"  grabando: {title}", flush=True)

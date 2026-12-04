@@ -26,6 +26,12 @@
 - La vista previa karaoke usa los mismos colores, tamaño, borde, mayúsculas y pop que el video final.
 - Pruebas del worker ampliadas: ASS con `CapBox`, una palabra por evento, color por persona y ajuste de palabras largas.
 
+### Títulos que dicen de quién es el clip
+- El worker lee el **título y el canal** del video original y se los pasa a la IA: si el clip trata de Manuel, el título dice "Manuel…".
+- Si el canal es claramente una persona ("Manuel Oficial" → "Manuel") y la IA no la nombró, el título la antepone solo.
+- Los clips del directo también usan el nombre del canal/directo; las captions y el paquete por red reciben la misma pista.
+- Regla nueva en los prompts: usar solo nombres del material, la transcripción o el elenco; nunca inventar uno.
+
 ## Diciembre 2026 — tanda de mejoras (panel, salud y calidad de vida)
 
 ### Panel y navegación

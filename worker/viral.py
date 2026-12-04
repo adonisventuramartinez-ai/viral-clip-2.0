@@ -14,6 +14,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import config
+import who
 
 POWER = ("nadie", "increíble", "insólito", "se salió", "explot", "escándalo", "pelea", "descubr", "confes", "reveló", "reaccion",
          "no lo vas", "lo que pasó", "en vivo", "se armó", "tiraera", "verdad", "secreto", "viral", "locura", "tremendo", "épic",
@@ -224,19 +225,20 @@ def next_slots(now=None, taken=(), n=1, slots=None, tz=None, min_gap_min=None, m
 
 # ----------------------------------------------------------------------------- IA
 PROMPT = """Eres experto en contenido viral para Facebook Reels, TikTok y Shorts en español dominicano natural. Sin groserías ni insultos, sin inventar datos. Piensa como un editor que quiere que la gente NO pueda dejar de ver el clip. Usa jerga dominicana cuando encaje (klk, vaina, tíguere, chercha, jevi, pariguayo, colmadito, manin). Sé creativo, original y atrevido. Los titulos deben generar curiosidad extrema, usar palabras de poder y crear urgencia. Los hashtags deben ser especificos y relevantes. Los riesgos deben incluir cualquier contenido sensible.
-Del clip de "{show}" devuelve SOLO JSON:
+{who}Del clip de "{show}" devuelve SOLO JSON:
 {{"titles":[{{"t":"título 1 (15-45 car.)","angle":"curiosidad"}},{{"t":"...","angle":"polémica"}},{{"t":"...","angle":"pregunta"}},{{"t":"...","angle":"emoción"}},{{"t":"...","angle":"dato"}}],
 "thumb_texts":["2-4 palabras","2-4 palabras","2-4 palabras"],
 "hashtags":["#tema1","#tema2","#nicho1","#nicho2","#tema3"],
 "risks":["solo si hay insulto, acusación grave contra una persona real o algo que Facebook pueda bloquear; si no, lista vacía"]}}
 Reglas de los títulos:
+- Si el clip trata de una persona concreta, PON SU NOMBRE en el título (ej. "Manuel le pasó esto"); usa solo nombres del material o la transcripción, nunca inventes.
 - Generan curiosidad SIN contar el final (nunca reveles el desenlace).
 - Empiezan con una promesa o una duda abierta; evita frases vacías ("MIRA ESTO", "INCREÍBLE").
 - Usan palabras de drama/emoción cuando el clip las tiene (pelea, secreto, verdad, escándalo, etc.).
 - No repiten el título actual; cada uno tiene un ángulo distinto.
 - Máximo 45 caracteres; mejor entre 15 y 40. Si alguien dice una frase memorable, úsala casi textual entre comillas ("Tú eres un cagón", "Wao men", "Uff el se lo merece").
 - Nunca empieces con "Descubre", "No te pierdas", "Mira esto" ni "Increíble"; nada de "todos en shock" ni "que nadie contó".
-Los hashtags son 5, sin espacios, mezcla de amplios (#fyp) y del tema/nicho.
+Los hashtags son 5, sin espacios, de tema y nicho; nunca #fyp, #viral ni #shorts.
 
 Título actual: {title}
 Gancho: {hook}
@@ -268,8 +270,9 @@ def _titles(raw, current):
     return sorted(out, key=lambda x: -x["score"])
 
 
-def run(m, text, cfg=None, duration=None):
-    """Analiza un clip. m = momento (title, hook, score, hashtags). Devuelve el dict `viral`; nunca lanza error."""
+def run(m, text, cfg=None, duration=None, source=None):
+    """Analiza un clip. m = momento (title, hook, score, hashtags). Devuelve el dict `viral`; nunca lanza error.
+    source = {title, creator} del video original, para que los títulos digan de quién trata."""
     cfg = cfg or {}
     show = cfg.get("show") or config.SHOW_NAME
     title0 = m.get("title") or "Clip"
@@ -277,11 +280,14 @@ def run(m, text, cfg=None, duration=None):
     ai = None
     try:
         import llm
-        ai = llm.ask(PROMPT.format(show=show, title=title0, hook=m.get("hook") or "", text=(text or "")[:2200]), check=_parse)
+        ai = llm.ask(PROMPT.format(show=show, title=title0, hook=m.get("hook") or "", text=(text or "")[:2200],
+                                   who=who.prompt(source, extra_names=config.CAST_NAMES)), check=_parse)
     except Exception as e:  # noqa: BLE001
         print(f"  Viral: la IA no respondió ({type(e).__name__}); uso lo que ya había.", flush=True)
     ai = ai if isinstance(ai, dict) else {}
     options = _titles(ai.get("titles"), title0)
+    for o in options:
+        o["t"] = who.ensure(o["t"], source)
     best = options[0]
     texts = [" ".join(str(t).split())[:28] for t in (ai.get("thumb_texts") or []) if str(t).strip()]
     risks = sorted(set(risks_in(best["t"], title0, text)) | {str(r)[:60] for r in (ai.get("risks") or []) if str(r).strip()})

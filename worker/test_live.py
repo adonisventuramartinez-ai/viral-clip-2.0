@@ -158,7 +158,7 @@ def test_live_flow():
              "reason": "", "description": "", "hashtags": []}
         return [m], []
     sys.modules["analyze"] = types.SimpleNamespace(review_window=fake_review,
-                                                   title_for=lambda text, fallback="x": {"title": "Clip manual", "hook": "MIRA", "description": "d", "hashtags": ["#a"]})
+                                                   title_for=lambda text, fallback="x", **kw: {"title": "Clip manual", "hook": "MIRA", "description": "d", "hashtags": ["#a"]})
 
     import config
     config.WORK_DIR = TMP / "work"
@@ -188,7 +188,7 @@ def test_live_flow():
         rec["resolves"] += 1
         if rec["resolves"] <= 2:      # primera conexión y primera reconexión: el directo sigue
             return ([(str(src_video), {}), (str(src_audio), {})],
-                    ["-map", "0:v:0", "-map", "1:a:0?"], "Directo de prueba")
+                    ["-map", "0:v:0", "-map", "1:a:0?"], "Directo de prueba", "Canal de prueba")
         raise live.NotLive("terminó")
     live._resolve = fake_resolve
     if os.environ.get("LIVE_TEST_PACED"):       # el stream sale a velocidad real (como un directo de verdad)

@@ -278,7 +278,7 @@ check("el cupo agotado de visión no bloquea el texto", llm._ready("groq") and n
 
 # ----------------------------------------------------------------- 8) find_moments completo (IA simulada)
 sg = [{"start": 0.0, "end": 30.0, "text": cam_a}, {"start": 100.0, "end": 130.0, "text": cam_b}, {"start": 200.0, "end": 230.0, "text": otro}]
-fake = lambda ch, want, secs, prof=None, game=None: [  # noqa: E731
+fake = lambda ch, want, secs, prof=None, game=None, source=None: [  # noqa: E731
     {"start": 0, "end": 30, "score": 80, "title": "Cam A"}, {"start": 100, "end": 130, "score": 78, "title": "Cam B"},
     {"start": 200, "end": 230, "score": 70, "title": "Otra"}]
 analyze_ask, analyze.llm_rerank = analyze._ask_llm, None
@@ -294,5 +294,16 @@ config.DEDUPE = False
 ch, rej = analyze.find_moments(sg, 5, 30, profile="reality")
 check("DEDUPE=0 lo apaga", len(ch) == 3)
 analyze._ask_llm = analyze_ask
+
+# ----------------------------------------------------------------- 9) el título dice de quién es el video
+import who
+check("limpia 'Oficial' del canal", who.clean_creator("Manuel Oficial") == "Manuel")
+check("un canal de empresa no es una persona", who.person({"creator": "Alofoke Media Group"}) == "")
+check("antepone el nombre si la IA no lo puso", who.ensure("Le pasó esto", {"creator": "Manuel"}) == "Manuel: Le pasó esto")
+check("no repite el nombre si ya está", who.ensure("Manuel le pasó esto", {"creator": "Manuel"}) == "Manuel le pasó esto")
+check("el prompt lleva el nombre del canal", "Manuel" in who.prompt({"title": "Manuel en vivo", "creator": "Manuel"}))
+check("el prompt de momentos nombra la persona",
+      "Manuel" in analyze._build_prompt(sg, 3, 25, profiles.get("podcast"),
+                                        source={"title": "Manuel en vivo", "creator": "Manuel Oficial"}))
 
 print(f"OK: {ok} pruebas de la Parte 3 pasaron")

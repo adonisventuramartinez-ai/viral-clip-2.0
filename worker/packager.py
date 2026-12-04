@@ -7,6 +7,8 @@
 import json
 import re
 
+import who
+
 # Límites prácticos de cada red (los reales son más amplios; esto es lo que rinde mejor)
 TIKTOK_CAP = 130
 REELS_CAP = 220
@@ -18,7 +20,7 @@ MAX_TAGS = {"tiktok": 5, "reels": 5, "shorts": 4}
 BANNED_TAGS = {"fyp", "viral", "shorts", "clips", "tiktokshorts"}
 
 PROMPT = """Eres el community manager de una página de clips de "{show}". Español dominicano natural, sin groserías ni insultos, sin inventar datos.
-Del clip saca el paquete de publicación. Devuelve SOLO JSON con esta forma:
+{who}Del clip saca el paquete de publicación. Devuelve SOLO JSON con esta forma:
 {{"tiktok":{{"caption":"máx {tt} car.: el gancho va primero","hashtags":["#a","#b","#c"]}},
 "reels":{{"caption":"2 líneas cortas (máx {rl} car.) que terminan con una pregunta para comentar","hashtags":["#a","#b","#c"]}},
 "shorts":{{"title":"máx {st} car., con curiosidad, sin spoilear","description":"1 o 2 frases (máx {sd} car.)","hashtags":["#Shorts","#a","#b"]}},
@@ -113,15 +115,16 @@ def _parse(txt):
     return d if isinstance(d, dict) and d.get("tiktok") and d.get("shorts") else None
 
 
-def build_pack(m, text, cfg=None):
-    """m = momento del clip (title, hook, description, hashtags). Devuelve el paquete; con IA si hay cupo, con plantilla si no."""
+def build_pack(m, text, cfg=None, source=None):
+    """m = momento del clip (title, hook, description, hashtags). Devuelve el paquete; con IA si hay cupo, con plantilla si no.
+    source = {title, creator} del video original, para que los textos digan de quién trata."""
     cfg = cfg or {}
     title = m.get("title") or "Clip"
     try:
         import llm
         d = llm.ask(PROMPT.format(show=cfg.get("show", "tu programa"), tt=TIKTOK_CAP, rl=REELS_CAP, st=SHORTS_TITLE,
-                                  sd=SHORTS_DESC, hm=HOOK_MAX, title=title, hook=m.get("hook") or "", text=(text or "")[:2200]),
-                    check=_parse)
+                                  sd=SHORTS_DESC, hm=HOOK_MAX, title=title, hook=m.get("hook") or "", text=(text or "")[:2200],
+                                  who=who.prompt(source)), check=_parse)
         pack = clean_pack(d, title, m.get("hashtags"))
         if pack["hooks"]:
             return pack

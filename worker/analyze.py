@@ -13,13 +13,15 @@ import llm
 import profiles
 import snap
 import vision
+import who
 
 WINDOW = 900  # segundos de transcripción por llamada
 
 PROMPT = """Eres editor experto de clips virales para TikTok, Reels y Shorts.
 Te paso un trozo de la transcripción de {kind}. Cada línea empieza con [segundo] y a veces con quién habla.
 {guide}
-{game_line}
+{who}{game_line}
+El título debe decir DE QUIÉN es el clip cuando se sepa: si trata de una persona concreta (un invitado, un artista, un miembro del elenco), pon su nombre (ej. "Manuel le pasó esto"); nunca inventes nombres.
 Elige hasta {want} momentos (si hay muchos, ordénalos de mejor a peor y no repitas el mismo tema) con alto potencial viral.
 Cada clip debe:
 - durar cerca de {secs} segundos (entre {lo} y {hi});
@@ -107,17 +109,18 @@ def _line(s):
     return f"[{int(s['start'])}]{(' ' + s['hot']) if s.get('hot') else ''}{spk} {s['text']}{note}"
 
 
-def _build_prompt(chunk, want, secs, prof=None, game=None):
+def _build_prompt(chunk, want, secs, prof=None, game=None, source=None):
     prof = prof or profiles.get("auto")
     game_line = f"El juego es: {str(game).strip()[:60]}. Usa su vocabulario para entender las jugadas." if game and str(game).strip() else ""
     text = "\n".join(_line(s) for s in chunk)
     return PROMPT.format(want=want, secs=secs, lo=int(secs * 0.75), hi=int(secs * 1.3), text=text,
-                         kind=prof["kind"], guide=prof["guide"], game_line=game_line)
+                         kind=prof["kind"], guide=prof["guide"], game_line=game_line,
+                         who=who.prompt(source, extra_names=config.CAST_NAMES))
 
 
-def _ask_llm(chunk, want, secs, prof=None, game=None):
+def _ask_llm(chunk, want, secs, prof=None, game=None, source=None):
     """Pregunta a la IA. Si un proveedor se queda sin cupo, llm.py pasa solo al siguiente."""
-    return llm.ask(_build_prompt(chunk, want, secs, prof, game), check=_parse_moments)
+    return llm.ask(_build_prompt(chunk, want, secs, prof, game, source), check=_parse_moments)
 
 
 def _overlap(a, b):
@@ -288,17 +291,19 @@ def rerank(cands, segments, n_clips, prof=None, max_items=60):
 
 
 # ----------------------------------------------------------------------------- API pública
-def find_moments(segments, n_clips, secs, words=None, profile=None, game=None, video=None, known_texts=None):
-    """video = ruta del video (para verificar con imágenes); known_texts = textos de clips ya hechos (para no repetir otra cámara)."""
+def find_moments(segments, n_clips, secs, words=None, profile=None, game=None, video=None, known_texts=None, source=None):
+    """video = ruta del video (para verificar con imágenes); known_texts = textos de clips ya hechos (para no repetir otra cámara).
+    source = {title, creator} del video original, para que los títulos digan de quién trata."""
     prof = profiles.get(profile) if not isinstance(profile, dict) else profile
     duration = segments[-1]["end"] if segments else 0
     chunks = _chunks(segments)
     want = min(40, max(3, math.ceil(n_clips * 2.0 / max(1, len(chunks)))))   # pide de más: luego se quitan solapes y se queda con los mejores
     cands = []
     for ch in chunks:
-        for m in _ask_llm(ch, want, secs, prof, game):
+        for m in _ask_llm(ch, want, secs, prof, game, source):
             c = _clean(m, secs, duration)
             if c:
+                c["title"] = who.ensure(c["title"], source)
                 cands.append(c)
     cands = _snap_all(cands, words, segments, secs, duration, prof)
     _boost(cands, segments, prof)
@@ -315,20 +320,22 @@ def find_moments(segments, n_clips, secs, words=None, profile=None, game=None, v
     return chosen, rejected + dropped
 
 
-def review_window(segments, secs, existing, duration, min_score=None, max_new=None, words=None, profile=None, game=None, known_texts=None):
+def review_window(segments, secs, existing, duration, min_score=None, max_new=None, words=None, profile=None, game=None, known_texts=None, source=None):
     """Revisión en vivo: mira la ventana reciente y devuelve (nuevos_clips, descartados).
 
     existing = clips ya creados (para no repetir el mismo momento).
     duration = hasta dónde hay transcripción (ningún clip puede pasarse de ahí).
+    source = {title, creator} del directo, para que los títulos digan de quién trata.
     """
     prof = profiles.get(profile) if not isinstance(profile, dict) else profile
     min_score = config.LIVE_MIN_SCORE if min_score is None else min_score
     max_new = config.LIVE_MAX_NEW if max_new is None else max_new
     cands = []
     for ch in _chunks(segments):
-        for m in _ask_llm(ch, 4, secs, prof, game):
+        for m in _ask_llm(ch, 4, secs, prof, game, source):
             c = _clean(m, secs, duration)
             if c:
+                c["title"] = who.ensure(c["title"], source)
                 cands.append(c)
     cands = _snap_all(cands, words, segments, secs, duration, prof)
     _boost(cands, segments, prof)
@@ -350,15 +357,20 @@ def review_window(segments, secs, existing, duration, min_score=None, max_new=No
 
 
 TITLE_PROMPT = """Eres editor de clips virales. Dame título y gancho para este clip (transcripción abajo).
-Responde SOLO JSON: {{"title":"título corto y llamativo (máx 70 car.)","hook":"frase gancho de 3 a 7 palabras","description":"1 o 2 frases para redes","hashtags":["#a","#b","#c","#d","#e"]}}
+El título debe decir DE QUIÉN es el clip cuando se sepa: si trata de una persona concreta, pon su nombre; nunca inventes nombres.
+{who}Responde SOLO JSON: {{"title":"título corto y llamativo (máx 70 car.)","hook":"frase gancho de 3 a 7 palabras","description":"1 o 2 frases para redes","hashtags":["#a","#b","#c","#d","#e"]}}
 TRANSCRIPCIÓN:
 {text}
 """
 
 
-def title_for(text, fallback="Clip manual"):
+def title_for(text, fallback="Clip manual", source=None):
     """Título/gancho/descripción para un clip pedido a mano ('Clip ahora'). Si la IA falla, usa textos simples."""
-    base = {"title": fallback, "hook": "¡MIRA ESTO!", "description": "", "hashtags": []}
+    base_title = fallback
+    p = who.person(source)
+    if p and fallback.lower().startswith("clip"):
+        base_title = f"{p} en el clip"   # sin transcripción, al menos se sabe de quién es
+    base = {"title": base_title, "hook": "¡MIRA ESTO!", "description": "", "hashtags": []}
     text = (text or "").strip()
     if len(text) < 20:
         return base
@@ -372,8 +384,9 @@ def title_for(text, fallback="Clip manual"):
         return d if isinstance(d, dict) and d.get("title") else None
 
     try:
-        d = llm.ask(TITLE_PROMPT.format(text=text[:3000]), check=chk)
+        d = llm.ask(TITLE_PROMPT.format(who=who.prompt(source, extra_names=config.CAST_NAMES), text=text[:3000]), check=chk)
     except Exception:  # noqa: BLE001
         return base
-    return {"title": str(d.get("title", fallback))[:80], "hook": str(d.get("hook", "") or base["hook"])[:70],
+    return {"title": who.ensure(str(d.get("title", base_title))[:80], source),
+            "hook": str(d.get("hook", "") or base["hook"])[:70],
             "description": str(d.get("description", "") or "")[:300], "hashtags": _tags(d.get("hashtags"))}

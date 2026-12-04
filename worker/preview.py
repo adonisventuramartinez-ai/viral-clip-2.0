@@ -85,7 +85,7 @@ def process_preview(job):
         layout = src.get("layout") or p.get("layout") or config.CLIP_LAYOUT
         print(f"  Vista previa: {src['url']} en {t0:.0f} s, encuadre {layout}", flush=True)
 
-        video, _title, offset = download(src["url"], work, "720p", str(max(0.0, t0 - 1)), str(t0 + SPAN + 1))
+        video, _title, offset, _creator = download(src["url"], work, "720p", str(max(0.0, t0 - 1)), str(t0 + SPAN + 1))
         try:
             _seg, words = transcribe(video, work)
         except Exception as e:  # noqa: BLE001  (sin voz o sin internet: la vista previa sale sin subtítulos)

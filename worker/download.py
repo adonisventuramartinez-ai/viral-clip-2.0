@@ -23,7 +23,7 @@ _VARIANTS = [
 
 
 def download(url: str, workdir: Path, quality: str, range_from, range_to):
-    """Descarga el video (o solo el tramo pedido). Devuelve (ruta, título, offset_seg)."""
+    """Descarga el video (o solo el tramo pedido). Devuelve (ruta, título, offset_seg, canal)."""
     import yt_dlp
     from yt_dlp.utils import DownloadError, download_range_func
 
@@ -52,6 +52,7 @@ def download(url: str, workdir: Path, quality: str, range_from, range_to):
             with yt_dlp.YoutubeDL({**opts, "skip_download": True}) as y:
                 info = y.extract_info(url, download=False)
             title = info.get("title") or url
+            creator = (info.get("uploader") or info.get("channel") or info.get("creator") or "").strip()
             duration = info.get("duration")
 
             dl = dict(opts)
@@ -71,7 +72,7 @@ def download(url: str, workdir: Path, quality: str, range_from, range_to):
             files = sorted(workdir.glob("source.*"))
             if not files:
                 raise RuntimeError("yt-dlp no produjo ningún archivo")
-            return files[0], title, offset
+            return files[0], title, offset, creator
         except DownloadError as e:
             last_err = e
             msg = str(e)

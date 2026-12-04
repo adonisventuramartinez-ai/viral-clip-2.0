@@ -124,8 +124,8 @@ def _fetch_transform_source(src, payload, work):
             raise RuntimeError("El link directo devolvió un archivo vacío")
         return _check_transform_size(dest, "link directo")
     # YouTube y demás: se reutiliza el descargador de siempre.
-    video, _title, _offset = download(url, work, payload.get("quality", "1080p"),
-                                      src.get("range_from"), src.get("range_to"))
+    video, _title, _offset, _creator = download(url, work, payload.get("quality", "1080p"),
+                                                src.get("range_from"), src.get("range_to"))
     return _check_transform_size(video, "video descargado")
 
 
@@ -333,8 +333,9 @@ def process(job):
             print(f"  Reintento: limpié {n} clip(s) a medias del intento anterior", flush=True)
         st.begin("descarga")
         db.set_source(sid, status="downloading", error=None)
-        video, title, offset = download(src["url"], work, quality, src.get("range_from"), src.get("range_to"))
+        video, title, offset, creator = download(src["url"], work, quality, src.get("range_from"), src.get("range_to"))
         alive()
+        source_ctx = {"title": title, "creator": creator}   # de quién es el video, para que los títulos nombren a la persona
         db.set_source(sid, title=title, status="transcribing")
         st.begin("transcripción")
 
@@ -366,7 +367,7 @@ def process(job):
             print(f"  Pistas: no pude calcularlas ({type(e).__name__}: {e})", flush=True)
         known = db.recent_clip_texts(src.get("user_id"), config.DEDUPE_HOURS) if (prof.get("dedupe") and config.DEDUPE) else []
         chosen, rejected = find_moments(ai_segments, n_clips, secs, words=words, profile=prof, game=game,
-                                        video=video, known_texts=known)
+                                        video=video, known_texts=known, source=source_ctx)
         db.save_rejected(sid, rejected)
         if not chosen:
             raise RuntimeError("La IA no encontró momentos para clips")
@@ -398,10 +399,10 @@ def process(job):
 
             txt = " ".join(w["w"] for w in words if m["start"] <= w["start"] <= m["end"])
             if config.PACK:     # textos por red + 3 ganchos alternativos
-                m["pack"] = packager.build_pack(m, txt, ocfg)
+                m["pack"] = packager.build_pack(m, txt, ocfg, source=source_ctx)
             thumb_text = m.get("hook") or m["title"]
             if config.VIRAL:    # Área viral: mejor título, hashtags, puntaje y veredicto ANTES de publicar
-                v = viral.run(m, txt, ocfg, m["end"] - m["start"])
+                v = viral.run(m, txt, ocfg, m["end"] - m["start"], source=source_ctx)
                 m["viral"], m["viral_status"] = v, viral.status_for(v)
                 m["hashtags"] = v["hashtags"]
                 if config.VIRAL_AUTO_TITLE:
@@ -514,8 +515,9 @@ def process_analyze(job):
             db.reset_source_outputs(sid)
         st.begin("descarga")
         db.set_source(sid, status="downloading", error=None)
-        video, title, offset = download(src["url"], work, quality, src.get("range_from"), src.get("range_to"))
+        video, title, offset, creator = download(src["url"], work, quality, src.get("range_from"), src.get("range_to"))
         alive()
+        source_ctx = {"title": title, "creator": creator}   # de quién es el video, para que los títulos nombren a la persona
         db.set_source(sid, title=title, status="transcribing")
         st.begin("transcripción")
         segments, words = transcribe(video, work)
@@ -542,7 +544,7 @@ def process_analyze(job):
             print(f"  Pistas: no pude calcularlas ({type(e).__name__}: {e})", flush=True)
 
         chosen, rejected = find_moments(ai_segments, n_moments, secs, words=words, profile=prof, game=game,
-                                        video=video, known_texts=[])
+                                        video=video, known_texts=[], source=source_ctx)
         db.save_rejected(sid, rejected)
         if not chosen:
             raise RuntimeError("La IA no encontró momentos en este video")
