@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { FAVS_EVENT, isFav, toggleFav } from "@/lib/favorites";
 
 /** Estrella para marcar un clip como favorito (se guarda en este navegador). */
-export default function FavoriteButton({ id, className = "btn sm ghost" }: { id: string; className?: string }) {
+export default function FavoriteButton({ id, className = "btn sm ghost", iconOnly = false }: { id: string; className?: string; iconOnly?: boolean }) {
   const [on, setOn] = useState(false);
 
   useEffect(() => {
@@ -19,9 +19,10 @@ export default function FavoriteButton({ id, className = "btn sm ghost" }: { id:
 
   return (
     <button type="button" className={className} onClick={() => setOn(toggleFav(id))}
-      aria-pressed={on} title={on ? "Quitar de favoritos" : "Marcar como favorito"}
+      aria-pressed={on} aria-label={on ? "Quitar de favoritos" : "Marcar como favorito"}
+      title={on ? "Quitar de favoritos" : "Marcar como favorito"}
       style={{ color: on ? "#fbbf24" : undefined }}>
-      {on ? "★ Favorito" : "☆ Favorito"}
+      {iconOnly ? (on ? "★" : "☆") : on ? "★ Favorito" : "☆ Favorito"}
     </button>
   );
 }

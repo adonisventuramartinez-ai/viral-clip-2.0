@@ -5,6 +5,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "Ctrl / ⌘ + K", what: "Buscador de páginas y acciones", group: "Global" },
   { keys: "?", what: "Abrir la lista de atajos", group: "Global" },
   { keys: "G luego B", what: "Ir a Biblioteca", group: "Ir a" },
+  { keys: "G luego E", what: "Ir al Editor de clips", group: "Ir a" },
   { keys: "G luego P", what: "Ir a Centro de mando", group: "Ir a" },
   { keys: "G luego C", what: "Ir a crear con IA", group: "Ir a" },
   { keys: "G luego A", what: "Ir a Analizar video", group: "Ir a" },

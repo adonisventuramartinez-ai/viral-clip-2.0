@@ -9,6 +9,7 @@ export default function GlobalKeys() {
   const router = useRouter();
   const map = useMemo(() => ({
     "g b": () => router.push("/biblioteca"),
+    "g e": () => router.push("/editor"),
     "g p": () => router.push("/panel"),
     "g c": () => router.push("/crear-ia"),
     "g a": () => router.push("/analizar"),

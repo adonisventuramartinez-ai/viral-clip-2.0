@@ -1,5 +1,23 @@
 # Novedades de ClipForge 2.0
 
+## Diciembre 2026 — editor de clips a otro nivel
+
+### Vista previa real
+- Escenario 9:16 tipo teléfono con la interfaz de TikTok encima: zonas seguras, rail de acciones, usuario y pie.
+- Dos modos: **Publicado** (cómo se verá al salir) y **Corte** (guía del encuadre con la línea real del worker).
+- Subtítulos tipo karaoke: resaltan la palabra que se está hablando, sin quemar nada en el video.
+- Repetir solo el corte (`L`), paso por cuadros (`,` y `.`), marcar inicio/fin con `I`/`O`.
+
+### Paquete de publicación
+- Pestaña **Paquete** con el texto listo para TikTok, Reels y Shorts, copiado en un toque.
+- Ganchos y títulos sugeridos: se aplican como gancho en pantalla con un clic.
+- Checklist "Antes de publicar" en vivo y desglose del puntaje por momento, título, arranque y duración.
+- Aviso del navegador si cierras con cambios sin guardar; botón **Descartar** en dos pasos.
+
+### Índice del editor
+- Filtros por estado (listos, en revisión, aprobados, publicados, favoritos), búsqueda y orden por recencia, puntaje o duración.
+- Tarjetas con puntaje, duración, formatos disponibles, estado de publicación y favorito.
+
 ## Diciembre 2026 — tanda de mejoras (panel, salud y calidad de vida)
 
 ### Panel y navegación

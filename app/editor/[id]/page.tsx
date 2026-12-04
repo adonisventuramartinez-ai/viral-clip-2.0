@@ -1,7 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
+
+import ConfirmButton from "@/components/ConfirmButton";
+import CopyButton from "@/components/CopyButton";
+import KaraokeCaption from "@/components/KaraokeCaption";
 import { downloadCaptions } from "@/lib/captions";
+import { isSplit, splitTop } from "@/lib/embed";
+import { tagsPara } from "@/lib/social";
+import type { Pack, Viral } from "@/lib/types";
+import { breakdown, checklist, cleanTags, risksIn } from "@/lib/viral";
 
 type EditorClip = {
   id: string;
@@ -22,13 +30,16 @@ type EditorClip = {
   viral_status?: "pending" | "ready" | "review" | "rejected" | "approved" | null;
   scheduled_at?: string | null;
   publish_status?: "scheduled" | "published" | "error" | null;
-  viral?: { hook_score?: number; thumb_text?: string } | null;
+  viral?: Viral | null;
   captions?: Word[] | string | null;
   formats?: Record<string, { path?: string; label?: string; url?: string; downloadUrl?: string }> | null;
+  pack?: Pack | null;
 };
 
-type Tab = "recorte" | "transcripcion" | "encuadre" | "texto" | "miniatura" | "publicar";
+type Tab = "recorte" | "transcripcion" | "encuadre" | "texto" | "paquete" | "miniatura" | "publicar";
 type Word = { w?: string; start?: number; end?: number; spk?: number };
+type Red = "tiktok" | "reels" | "shorts";
+type NetPack = { caption?: string; title?: string; description?: string; hashtags?: string[] };
 
 const LAYOUTS = [
   { id: "crop", icon: "▣", label: "Vertical", hint: "Llena la pantalla 9:16" },
@@ -74,6 +85,11 @@ export default function EditorPage({ params }: { params: { id: string } }) {
   const [narrate, setNarrate] = useState(false);
   const [formatBusy, setFormatBusy] = useState<string | null>(null);
   const [drag, setDrag] = useState<"start" | "end" | null>(null);
+  const [previewMode, setPreviewMode] = useState<"publicado" | "corte">("publicado");
+  const [showSafe, setShowSafe] = useState(true);
+  const [showCaptions, setShowCaptions] = useState(true);
+  const [loop, setLoop] = useState(false);
+  const [net, setNet] = useState<Red>("tiktok");
   const video = useRef<HTMLVideoElement | null>(null);
   const timeline = useRef<HTMLDivElement | null>(null);
 
@@ -160,11 +176,15 @@ export default function EditorPage({ params }: { params: { id: string } }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
+      const k = e.key.toLowerCase();
       if (e.code === "Space") { e.preventDefault(); togglePlay(); }
-      else if (e.key.toLowerCase() === "i") setStart(clamp(current, 0, Math.max(0, end - 5)));
-      else if (e.key.toLowerCase() === "o") setEnd(clamp(current, start + 5, duration || current + 5));
+      else if (k === "i" || e.key === "[") setStart(clamp(current, 0, Math.max(0, end - 5)));
+      else if (k === "o" || e.key === "]") setEnd(clamp(current, start + 5, duration || current + 5));
+      else if (e.key === ",") { e.preventDefault(); seek(current - 1 / 30); }
+      else if (e.key === ".") { e.preventDefault(); seek(current + 1 / 30); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); seek(current - (e.shiftKey ? 5 : 1)); }
       else if (e.key === "ArrowRight") { e.preventDefault(); seek(current + (e.shiftKey ? 5 : 1)); }
+      else if (k === "l") setLoop((v) => !v);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -358,9 +378,28 @@ export default function EditorPage({ params }: { params: { id: string } }) {
     setBusy(false);
   }
 
+  function resetChanges() {
+    setTitle(saved.title);
+    setDescription(saved.description);
+    setTags(saved.tags);
+    setHook(saved.hook);
+    setStart(saved.start);
+    setEnd(saved.end);
+    setLayout(saved.layout);
+    setNote({ ok: true, text: "Cambios descartados. Volviste a la última versión guardada." });
+  }
+
   const metaDirty = title !== saved.title || description !== saved.description || tags !== saved.tags || hook !== saved.hook;
   const cutDirty = start !== saved.start || end !== saved.end || layout !== saved.layout;
   const needsRender = cutDirty || hook !== saved.hook;
+
+  // Aviso si cierras con cambios sin guardar (no bloquea, solo pregunta al navegador).
+  useEffect(() => {
+    if (!metaDirty && !needsRender) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [metaDirty, needsRender]);
 
   if (error && !clip) return (
     <div className="page"><div className="card">
@@ -372,6 +411,33 @@ export default function EditorPage({ params }: { params: { id: string } }) {
 
   const len = Math.max(0, end - start);
   const disabledRender = clip.sourceKind === "live" || !clip.videoUrl;
+
+  // Paquete de publicación y revisión (todo local, sin llamar a la IA).
+  const tagsLimpios = tagsPara(cleanTags(tags, 8), 8);
+  const riesgo = [...new Set([...(clip.viral?.risks ?? []), ...risksIn(title, description, hook)])];
+  const desglose = breakdown(Number(clip.viral_score) || 0, clip.viral ?? undefined, Math.round(len), title);
+  const guiaSplit = Math.min(96, Math.max(4, (splitTop(layout) / 1920) * 100));
+  const checks = checklist({
+    title,
+    hashtags: tagsLimpios,
+    seconds: Math.round(len),
+    hasThumb: !!(clip.thumbUrl || clip.thumbBUrl),
+    risks: riesgo,
+    total: desglose.total,
+  });
+  const redes: Red[] = ["tiktok", "reels", "shorts"];
+  const nombreRed: Record<Red, string> = { tiktok: "TikTok", reels: "Reels / Facebook", shorts: "Shorts" };
+  function textoRed(n: Red): string {
+    const p = ((clip?.pack?.[n] ?? {}) as NetPack);
+    const tagsRed = tagsPara([...(p.hashtags ?? []), ...tagsLimpios], n === "shorts" ? 4 : 5);
+    if (n === "shorts") return [p.title || title, p.description || description, tagsRed.join(" ")].filter(Boolean).join("\n\n");
+    return [p.caption || description || title, tagsRed.join(" ")].filter(Boolean).join("\n\n");
+  }
+  const sugerencias = [...new Set([
+    ...(clip.pack?.hooks ?? []),
+    ...(clip.viral?.thumb_texts ?? []),
+    ...(clip.viral?.titles?.map((t) => t.t) ?? []),
+  ].filter(Boolean))].slice(0, 10);
 
   return (
     <div className="page" style={{ maxWidth: 1440 }}>
@@ -401,6 +467,7 @@ export default function EditorPage({ params }: { params: { id: string } }) {
         {clip.formats?.square?.downloadUrl && <a className="btn ghost sm" href={clip.formats.square.downloadUrl} target="_blank" rel="noreferrer">⬇ 1:1</a>}
         {clip.formats?.wide?.downloadUrl && <a className="btn ghost sm" href={clip.formats.wide.downloadUrl} target="_blank" rel="noreferrer">⬇ 16:9</a>}
         <button className="btn ghost sm" disabled={busy || !metaDirty} onClick={saveDraft}>💾 Guardar borrador</button>
+        <ConfirmButton onConfirm={resetChanges} disabled={busy || (!metaDirty && !needsRender)} confirmText="¿Descartar cambios?">↺ Descartar</ConfirmButton>
         <button className="btn" disabled={busy || disabledRender || !needsRender} onClick={renderChanges}>{busy ? "Trabajando…" : "🎞 Renderizar cambios"}</button>
       </div>
 
@@ -411,11 +478,27 @@ export default function EditorPage({ params }: { params: { id: string } }) {
       <div className="editor-grid">
         <div>
           <div className="card" style={{ padding: 12 }}>
-            <div style={{ position: "relative", background: "#000", borderRadius: 12, overflow: "hidden", display: "grid", placeItems: "center" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+              <div style={{ display: "flex", gap: 4 }}>
+                <button type="button" className={`btn sm ${previewMode === "publicado" ? "" : "ghost"}`} onClick={() => setPreviewMode("publicado")}>📱 Publicado</button>
+                <button type="button" className={`btn sm ${previewMode === "corte" ? "" : "ghost"}`} onClick={() => setPreviewMode("corte")}>✂ Corte</button>
+              </div>
+              <span style={{ flex: 1 }} />
+              {previewMode === "publicado" && (
+                <>
+                  <button type="button" className={`btn sm ${showSafe ? "" : "ghost"}`} onClick={() => setShowSafe((v) => !v)} title="Zonas que tapa la interfaz de TikTok, Reels y Shorts">Zonas</button>
+                  <button type="button" className={`btn sm ${showCaptions ? "" : "ghost"}`} onClick={() => setShowCaptions((v) => !v)} title="Subtítulos como se verán en el clip">CC</button>
+                </>
+              )}
+              <button type="button" className={`btn sm ${loop ? "" : "ghost"}`} onClick={() => setLoop((v) => !v)} title="Repetir solo el corte seleccionado (L)">🔁 {loop ? "Repitiendo" : "Repetir"}</button>
+            </div>
+
+            <div className="editor-stage-wrap">
               {clip.videoUrl ? (
-                <div style={{ position: "relative", display: "inline-block", lineHeight: 0 }}>
-                  <video ref={video} src={clip.videoUrl} poster={clip.thumbUrl || undefined} controls playsInline preload="metadata"
-                    style={{ width: "100%", maxHeight: "62vh", objectFit: "contain", display: "block" }}
+                <div className={`editor-stage ${previewMode}`} onClick={() => { if (previewMode === "publicado") togglePlay(); }}>
+                  <video ref={video} src={clip.videoUrl} poster={clip.thumbUrl || undefined} playsInline preload="metadata"
+                    controls={previewMode === "corte"}
+                    style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
                     onLoadedMetadata={(e) => {
                       const d = e.currentTarget.duration || 60;
                       const s = clamp(Number(clip.start_sec) || 0, 0, Math.max(0, d - 5));
@@ -423,22 +506,54 @@ export default function EditorPage({ params }: { params: { id: string } }) {
                       setEnd((v) => clamp(v || d, s + 5, d));
                       setSaved((v) => ({ ...v, start: s, end: clamp(v.end || d, s + 5, d) }));
                     }}
-                    onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
-                    onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-                  <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-                    {layout.startsWith("split") && <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: 2, background: "rgba(255,255,255,.72)", boxShadow: "0 0 8px rgba(0,0,0,.8)" }} />}
-                    {layout === "duo" && <div style={{ position: "absolute", top: 0, bottom: 0, left: "50%", width: 2, background: "rgba(255,255,255,.72)", boxShadow: "0 0 8px rgba(0,0,0,.8)" }} />}
-                    {layout === "crop" && <div style={{ position: "absolute", left: "35%", right: "35%", top: 0, bottom: 0, borderLeft: "1px dashed rgba(34,211,238,.7)", borderRight: "1px dashed rgba(34,211,238,.7)" }} />}
-                    {layout === "blur" && <div style={{ position: "absolute", left: "25%", right: "25%", top: "10%", bottom: "10%", border: "1px dashed rgba(34,211,238,.7)", borderRadius: 12 }} />}
-                    {hook && <div style={{ position: "absolute", top: "6%", left: "6%", right: "6%", textAlign: "center" }}>
-                      <span style={{ background: "rgba(0,0,0,.55)", color: "#fff", fontWeight: 800, fontSize: "clamp(15px, 2.5vw, 26px)", padding: "6px 14px", borderRadius: 10, textShadow: "0 2px 8px #000" }}>{hook.slice(0, 70)}</span>
-                    </div>}
-                    <span style={{ position: "absolute", bottom: 8, left: 8, background: "rgba(0,0,0,.65)", color: "#fff", fontSize: 11, padding: "4px 8px", borderRadius: 6 }}>
-                      {LAYOUTS.find((l) => l.id === layout)?.label || "Vertical"} · vista previa
-                    </span>
-                  </div>
+                    onTimeUpdate={(e) => {
+                      const v = e.currentTarget;
+                      setCurrent(v.currentTime);
+                      // Repetir solo el corte: al llegar al final vuelve al inicio sin salir de la selección.
+                      if (loop && !v.paused && end > start && v.currentTime >= end - 0.05) {
+                        v.currentTime = start;
+                        setCurrent(start);
+                      }
+                    }}
+                    onPlay={() => {
+                      setPlaying(true);
+                      const v = video.current;
+                      if (loop && v && (v.currentTime < start || v.currentTime >= end)) v.currentTime = start;
+                    }}
+                    onPause={() => setPlaying(false)} />
+
+                  {previewMode === "publicado" ? (
+                    <>
+                      {showSafe && (
+                        <div className="stage-safe" aria-hidden>
+                          <div className="safe top" /><div className="safe bottom" /><div className="safe right" />
+                          <span className="safe-tag">zona segura</span>
+                        </div>
+                      )}
+                      <div className="stage-ui-top"><b>Para ti</b><span>Siguiendo</span></div>
+                      {hook && <div className="stage-hook"><b>{hook.slice(0, 70)}</b></div>}
+                      {showCaptions && <KaraokeCaption captions={clip.captions} current={current} />}
+                      <div className="stage-ui-rail" aria-hidden><span>❤</span><span>💬</span><span>↗</span></div>
+                      <div className="stage-ui-bottom">
+                        <b>@lacasadealofoque3</b>
+                        <small>{title || clip.title}</small>
+                      </div>
+                      {!playing && <div className="stage-play" aria-hidden><span>▶</span></div>}
+                    </>
+                  ) : (
+                    <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+                      {isSplit(layout) && <div style={{ position: "absolute", left: 0, right: 0, top: `${guiaSplit}%`, height: 2, background: "rgba(255,255,255,.72)", boxShadow: "0 0 8px rgba(0,0,0,.8)" }} />}
+                      {layout === "duo" && <div style={{ position: "absolute", top: 0, bottom: 0, left: "50%", width: 2, background: "rgba(255,255,255,.72)", boxShadow: "0 0 8px rgba(0,0,0,.8)" }} />}
+                      {layout === "crop" && <div style={{ position: "absolute", left: "35%", right: "35%", top: 0, bottom: 0, borderLeft: "1px dashed rgba(34,211,238,.7)", borderRight: "1px dashed rgba(34,211,238,.7)" }} />}
+                      {layout === "blur" && <div style={{ position: "absolute", left: "25%", right: "25%", top: "10%", bottom: "10%", border: "1px dashed rgba(34,211,238,.7)", borderRadius: 12 }} />}
+                      {hook && <div style={{ position: "absolute", top: "6%", left: "6%", right: "6%", textAlign: "center" }}>
+                        <span style={{ background: "rgba(0,0,0,.55)", color: "#fff", fontWeight: 800, fontSize: "clamp(15px, 2.5vw, 26px)", padding: "6px 14px", borderRadius: 10, textShadow: "0 2px 8px #000" }}>{hook.slice(0, 70)}</span>
+                      </div>}
+                      <span className="stage-tag">{LAYOUTS.find((l) => l.id === layout)?.label || "Vertical"} · guía de corte</span>
+                    </div>
+                  )}
                 </div>
-              ) : <div style={{ aspectRatio: "9/16", maxHeight: "55vh", display: "grid", placeItems: "center", color: "var(--muted)" }}>Sin video disponible</div>}
+              ) : <div className="editor-stage empty">Sin video disponible</div>}
             </div>
 
             <div style={{ marginTop: 14 }}>
@@ -453,6 +568,7 @@ export default function EditorPage({ params }: { params: { id: string } }) {
                 onPointerUp={() => setDrag(null)} onPointerCancel={() => setDrag(null)}
                 style={{ position: "relative", height: 38, borderRadius: 8, background: "linear-gradient(90deg,#0b1022,#131d3a)", border: "1px solid var(--line)", overflow: "hidden", cursor: "ew-resize", touchAction: "none" }}>
                 <div style={{ position: "absolute", top: 0, bottom: 0, left: `${(start / (duration || 1)) * 100}%`, width: `${(len / (duration || 1)) * 100}%`, background: "linear-gradient(90deg,rgba(99,102,241,.55),rgba(34,211,238,.4))" }} />
+                {[25, 50, 75].map((p) => <div key={p} style={{ position: "absolute", top: 0, bottom: 0, left: `${p}%`, width: 1, background: "rgba(255,255,255,.1)" }} />)}
                 <div className="editor-handle" style={{ left: `${(start / (duration || 1)) * 100}%`, background: "var(--cyan2)" }} />
                 <div className="editor-handle" style={{ left: `${(end / (duration || 1)) * 100}%`, background: "var(--red2)" }} />
                 <div style={{ position: "absolute", top: 0, bottom: 0, left: `${(current / (duration || 1)) * 100}%`, width: 2, background: "#fff", boxShadow: "0 0 8px #fff" }} />
@@ -465,18 +581,22 @@ export default function EditorPage({ params }: { params: { id: string } }) {
                 {[15, 30, 45, 60].map((s) => <button key={s} className="btn ghost sm" onClick={() => applyLength(s)}>{s}s</button>)}
                 <button className="btn ghost sm" onClick={() => { setStartSafe(current); seek(current); }}>I · Marcar inicio</button>
                 <button className="btn ghost sm" onClick={() => { setEndSafe(current); seek(current); }}>O · Marcar fin</button>
+                <button className="btn ghost sm" onClick={() => seek(current - 1 / 30)} title="Un cuadro atrás (,)">◀ cuadro</button>
+                <button className="btn ghost sm" onClick={() => seek(current + 1 / 30)} title="Un cuadro adelante (.)">cuadro ▶</button>
                 <button className="btn ghost sm" onClick={togglePlay}>{playing ? "⏸ Pausa" : "▶ Reproducir"}</button>
               </div>
-              <p style={{ color: "var(--muted2)", fontSize: 11, marginTop: 8 }}>Atajos: Espacio reproducir · I inicio · O fin · ←/→ mover 1s (Shift 5s)</p>
+              <p style={{ color: "var(--muted2)", fontSize: 11, marginTop: 8 }}>
+                Atajos: Espacio reproducir · I/O marcar · ←/→ 1 s (Shift 5 s) · ,/. un cuadro · L repetir corte
+              </p>
             </div>
           </div>
         </div>
 
         <div className="card" style={{ padding: 18 }}>
           <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 16 }}>
-            {(["recorte", "transcripcion", "encuadre", "texto", "miniatura", "publicar"] as Tab[]).map((t) => (
+            {(["recorte", "transcripcion", "encuadre", "texto", "paquete", "miniatura", "publicar"] as Tab[]).map((t) => (
               <button key={t} className={`btn sm ${tab === t ? "" : "ghost"}`} onClick={() => setTab(t)}>
-                {t === "recorte" ? "✂ Recorte" : t === "transcripcion" ? "💬 Transcripción" : t === "encuadre" ? "▣ Encuadre" : t === "texto" ? "✎ Texto" : t === "miniatura" ? "🖼 Miniatura" : "🚀 Publicar"}
+                {t === "recorte" ? "✂ Recorte" : t === "transcripcion" ? "💬 Transcripción" : t === "encuadre" ? "▣ Encuadre" : t === "texto" ? "✎ Texto" : t === "paquete" ? "📦 Paquete" : t === "miniatura" ? "🖼 Miniatura" : "🚀 Publicar"}
               </button>
             ))}
           </div>
@@ -574,7 +694,91 @@ export default function EditorPage({ params }: { params: { id: string } }) {
               <label>Título <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="Título del clip" /></label>
               <label>Gancho en pantalla <input value={hook} maxLength={70} onChange={(e) => setHook(e.target.value)} placeholder="¡MIRA ESTO!" /><small style={{ color: "var(--muted2)" }}>{hook.length}/70 · aparece arriba en la vista previa</small></label>
               <label>Descripción <textarea value={description} rows={3} maxLength={2200} onChange={(e) => setDescription(e.target.value)} placeholder="Texto para la publicación" /></label>
-              <label>Hashtags <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="#viral #fyp #alofoke" /></label>
+              <label>Hashtags <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="#alofoke #entrevista #dinero" /><small style={{ color: "var(--muted2)" }}>La marca se agrega sola al copiar. #fyp, #viral y #shorts se descartan.</small></label>
+            </div>
+          )}
+
+          {tab === "paquete" && (
+            <div style={{ display: "grid", gap: 14 }}>
+              <div>
+                <h3 style={{ fontSize: 16 }}>Paquete de publicación</h3>
+                <p style={{ color: "var(--muted)", fontSize: 13 }}>
+                  Texto listo para pegar en cada red. La marca va primero y los hashtags basura se quitan solos.
+                </p>
+              </div>
+
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {redes.map((n) => (
+                  <button key={n} type="button" className={`btn sm ${net === n ? "" : "ghost"}`} onClick={() => setNet(n)}>
+                    {nombreRed[n]}
+                  </button>
+                ))}
+              </div>
+
+              <div className="pkg-text">{textoRed(net)}</div>
+
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <CopyButton text={() => textoRed(net)} label={`Copiar para ${nombreRed[net]}`} className="btn sm" />
+                {redes.filter((n) => n !== net).map((n) => (
+                  <CopyButton key={n} text={() => textoRed(n)} label={`Copiar para ${nombreRed[n]}`} />
+                ))}
+                <small style={{ color: "var(--muted2)" }}>{textoRed(net).length} caracteres</small>
+              </div>
+
+              {clip.pack?.first_comment && (
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <b style={{ fontSize: 13 }}>Primer comentario:</b>
+                  <span style={{ color: "var(--muted)", fontSize: 13 }}>{clip.pack.first_comment}</span>
+                  <CopyButton text={clip.pack.first_comment} label="Copiar" />
+                </div>
+              )}
+
+              {sugerencias.length > 0 && (
+                <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                  <b style={{ fontSize: 13 }}>Ganchos y títulos sugeridos</b>
+                  <p style={{ color: "var(--muted2)", fontSize: 11, margin: "4px 0 8px" }}>Toca uno para usarlo como gancho en pantalla.</p>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {sugerencias.map((s, i) => (
+                      <button key={i} type="button" className={`btn sm ${hook === s ? "" : "ghost"}`} onClick={() => setHook(s)} title={s}>
+                        {s.length > 44 ? `${s.slice(0, 44)}…` : s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <b style={{ fontSize: 14 }}>Antes de publicar</b>
+                  <span style={{ fontWeight: 800, color: desglose.total >= 70 ? "var(--emerald2)" : desglose.total >= 55 ? "var(--orange)" : "var(--red2)" }}>
+                    {desglose.total}/100
+                  </span>
+                </div>
+                <div style={{ display: "grid", gap: 2, marginTop: 6 }}>
+                  {checks.map((c, i) => (
+                    <div key={i} className="check-row">
+                      <span className="check-ico" style={{ color: c.ok ? "var(--emerald2)" : c.warn ? "var(--orange)" : "var(--red2)" }}>
+                        {c.ok ? "✓" : c.warn ? "!" : "✕"}
+                      </span>
+                      <span style={{ color: c.ok ? "var(--muted)" : "var(--text)" }}>{c.text}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <b style={{ fontSize: 13 }}>De dónde sale el puntaje</b>
+                <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+                  {desglose.parts.map((p) => (
+                    <div key={p.key}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--muted)" }}>
+                        <span>{p.label} · {p.pct}%</span><span>{p.value}/100</span>
+                      </div>
+                      <div className="meter"><i style={{ width: `${Math.max(0, Math.min(100, p.value))}%` }} /></div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
