@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import CopyButton from "@/components/CopyButton";
 import EmptyState from "@/components/EmptyState";
 import ScoreBadge from "@/components/ScoreBadge";
+import { downloadCSV, toCSV } from "@/lib/csv";
 import { fmtBytes, fmtTime } from "@/lib/format";
 import type { Clip } from "@/lib/types";
 
@@ -49,7 +50,14 @@ export default function CompararPage() {
       .then((j) => {
         if (!alive) return;
         if (j.error) setErr(j.error);
-        else setClips((j.clips as Clip[]) ?? []);
+        else {
+          const lista = (j.clips as Clip[]) ?? [];
+          setClips(lista);
+          // La biblioteca puede mandar los clips elegidos en la URL.
+          const ids = (new URLSearchParams(window.location.search).get("ids") || "")
+            .split(",").map((s) => s.trim()).filter(Boolean).slice(0, MAX);
+          setSelected(ids.filter((id) => lista.some((c) => c.id === id)));
+        }
       })
       .catch(() => { if (alive) setErr("No se pudo conectar con el servidor"); })
       .finally(() => { if (alive) setLoading(false); });
@@ -88,6 +96,19 @@ export default function CompararPage() {
     ).join("\n");
   }
 
+  function descargarComparacion() {
+    const csv = toCSV(elegidos.map((c) => ({
+      titulo: c.title || "Sin título",
+      score: c.score,
+      duracion: duracion(c),
+      estado: c.publishStatus ? ESTADO[c.publishStatus] ?? c.publishStatus : "sin publicar",
+      formatos: Object.keys(c.formats || {}).join(", "),
+      hashtags: (c.hashtags || []).join(" "),
+      motivo: c.reason || "",
+    })));
+    downloadCSV("comparacion-clips", csv);
+  }
+
   return (
     <div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
@@ -99,6 +120,7 @@ export default function CompararPage() {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <CopyButton text={comparacionTexto} label="Copiar comparación" />
+          <button type="button" className="btn sm ghost" onClick={descargarComparacion} disabled={elegidos.length === 0}>CSV</button>
           <Link href="/biblioteca" className="btn sm ghost">Ir a la biblioteca</Link>
         </div>
       </div>

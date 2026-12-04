@@ -76,3 +76,17 @@
 - Titulo con ajuste automatico, subtitulo, emoji, etiqueta, usuario y hashtags.
 - Descarga en PNG y caption sugerido con los hashtags de la casa.
 - Atajos G + M y G + K; enlaces desde biblioteca y centro de mando.
+## Diciembre 2026 - calendario y favoritos
+
+### Calendario (/calendario)
+- Vista semanal de los clips programados, con navegacion anterior/siguiente y boton Hoy.
+- Cada dia muestra hora, titulo, duracion y score; colores por estado.
+- Resumen de la semana, proximo clip y enlace a Programar.
+- Atajo G + D.
+
+### Biblioteca
+- Filtro "Solo favoritos" conectado a los favoritos del navegador.
+- El boton Comparar manda los clips seleccionados a /comparar.
+
+### Comparar
+- Exportacion de la comparacion a CSV.

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import ClipCard from "@/components/ClipCard";
 import { ACTIVE, STATUS_LABEL } from "@/lib/format";
+import { FAVS_EVENT, getFavs } from "@/lib/favorites";
 import type { Clip, SourceRow } from "@/lib/types";
 
 export default function Biblioteca() {
@@ -19,6 +20,8 @@ export default function Biblioteca() {
   const [status, setStatus] = useState<"all" | "publicado" | "programado" | "sin_publicar">("all");
   const [length, setLength] = useState<"all" | "short" | "medium" | "long">("all");
   const [onlyFormat, setOnlyFormat] = useState(false);
+  const [onlyFav, setOnlyFav] = useState(false);
+  const [favs, setFavs] = useState<Set<string>>(new Set());
   const [cleaning, setCleaning] = useState(false);
   const [note, setNote] = useState("");
   const [selectMode, setSelectMode] = useState(false);
@@ -69,6 +72,14 @@ export default function Biblioteca() {
       alive = false;
       clearTimeout(timer);
     };
+  }, []);
+
+  // Favoritos del navegador: se leen al entrar y al marcar/desmarcar un clip.
+  useEffect(() => {
+    const sync = () => setFavs(getFavs());
+    sync();
+    window.addEventListener(FAVS_EVENT, sync);
+    return () => window.removeEventListener(FAVS_EVENT, sync);
   }, []);
 
   /** Quita una fuente (id) o todas las pegadas/con error (sin id). */
@@ -166,6 +177,7 @@ export default function Biblioteca() {
     if (length === "medium" && !(s > 30 && s <= 60)) return false;
     if (length === "long" && !(s > 60)) return false;
     if (onlyFormat && !Object.keys(c.formats || {}).length) return false;
+    if (onlyFav && !favs.has(c.id)) return false;
     return true;
   });
   const shown = sort === "viral" ? [...filtered].sort((a, b) => b.score - a.score) : sort === "old" ? [...filtered].reverse() : filtered;
@@ -252,7 +264,11 @@ export default function Biblioteca() {
             <input type="checkbox" checked={onlyFormat} onChange={(e) => setOnlyFormat(e.target.checked)} style={{ width: "auto", margin: 0 }} />
             Con 1:1 / 16:9
           </label>
-          <button className="btn ghost sm" onClick={() => { setQ(""); setMinScore(0); setStatus("all"); setLength("all"); setOnlyFormat(false); }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--muted)", fontSize: 13 }}>
+            <input type="checkbox" checked={onlyFav} onChange={(e) => setOnlyFav(e.target.checked)} style={{ width: "auto", margin: 0 }} />
+            Solo favoritos ({favs.size})
+          </label>
+          <button className="btn ghost sm" onClick={() => { setQ(""); setMinScore(0); setStatus("all"); setLength("all"); setOnlyFormat(false); setOnlyFav(false); }}>
             Limpiar filtros
           </button>
           <small style={{ color: "var(--muted)" }}>{filtered.length} de {clips.length} clips</small>
@@ -264,7 +280,7 @@ export default function Biblioteca() {
           <button className="btn sm ghost" onClick={() => { setSelectMode(!selectMode); if (selectMode) setSelected(new Set()); }}>
             {selectMode ? "✕ Cancelar selección" : "☑ Seleccionar clips"}
           </button>
-          <Link href="/comparar" className="btn sm ghost">⚖️ Comparar</Link>
+          <Link href={selected.size ? `/comparar?ids=${[...selected].join(",")}` : "/comparar"} className="btn sm ghost">⚖️ Comparar</Link>
           <Link href="/miniaturas" className="btn sm ghost">🖼️ Miniaturas</Link>
           {selectMode && selected.size > 0 && (
             <>

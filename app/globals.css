@@ -502,6 +502,11 @@ input[type="range"] {
 .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 @media (max-width: 800px) { .row { grid-template-columns: 1fr; } }
 
+/* Calendario semanal: 7 columnas en escritorio, una por fila en móvil. */
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+@media (max-width: 900px) { .cal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .cal-grid { grid-template-columns: 1fr; } }
+
 .btn {
   background: var(--grad);
   color: #fff;
