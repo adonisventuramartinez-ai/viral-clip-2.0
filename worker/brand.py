@@ -8,7 +8,7 @@ import config
 import db
 
 LOGO_DEFAULTS = {"pos": "bc", "size": 24, "opacity": 100, "margin": 110}
-SUB_KEYS = ("text", "active", "outline", "size", "outline_w", "upper", "pop", "offset")
+SUB_KEYS = ("text", "active", "outline", "size", "outline_w", "upper", "pop", "offset", "box")
 
 
 TEMPLATES = "brand/templates.json"   # {"items": {id: {"name": ..., "settings": {...}}}} (lo escribe la web en Ajustes > Marca)

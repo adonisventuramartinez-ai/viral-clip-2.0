@@ -11,7 +11,7 @@ const SETTINGS = "brand/settings.json";
 const POS = ["auto", "bc", "bl", "br", "tc", "tl", "tr"];
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
-type Subs = { text: string; active: string; outline: string; size: number; outline_w: number; upper: boolean; pop: boolean; offset: number };
+type Subs = { text: string; active: string; outline: string; size: number; outline_w: number; upper: boolean; pop: boolean; offset: number; box: boolean };
 type Settings = { enabled: boolean; pos: string; size: number; opacity: number; file?: string; subs?: Subs; hook: boolean; hook_sec: number; watermark?: { text: string; pos: string; size: number; opacity: number; enabled: boolean } };
 const DEFAULT: Settings = { enabled: true, pos: "bc", size: 24, opacity: 100, hook: true, hook_sec: 3.5 };
 const hex = (v: unknown, d: string) => (/^#?[0-9a-fA-F]{6}$/.test(String(v)) ? String(v).replace("#", "").toUpperCase() : d);
@@ -63,6 +63,7 @@ export async function POST(req: Request) {
         text: hex(s.text, "FFFFFF"), active: hex(s.active, "FFE000"), outline: hex(s.outline, "000000"),
         size: clamp(s.size, 40, 140, 86), outline_w: clamp(s.outline_w, 0, 14, 7),
         upper: s.upper !== false, pop: s.pop !== false, offset: clamp(s.offset, -400, 600, 0),
+        box: s.box === true,
       };
     } catch { return NextResponse.json({ error: "Estilo de subtítulos no válido" }, { status: 400 }); }
   }

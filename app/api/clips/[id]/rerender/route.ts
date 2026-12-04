@@ -11,7 +11,25 @@ function toSec(v: unknown): number {
   return p.reduce((a, n) => a * 60 + n, 0);
 }
 
-/** Pide al worker volver a hacer un clip con otro inicio/fin y/u otro encuadre. */
+const SUBS_KEYS = ["text", "active", "outline", "size", "outline_w", "upper", "pop", "offset", "box"] as const;
+
+/** Valida el estilo de subtítulos que manda el editor (mismos límites que /api/brand). */
+function cleanSubs(v: unknown) {
+  if (!v || typeof v !== "object") return null;
+  const s = v as Record<string, unknown>;
+  const hex = (x: unknown, d: string) => (/^#?[0-9a-fA-F]{6}$/.test(String(x ?? "")) ? String(x).replace("#", "").toUpperCase() : d);
+  const num = (x: unknown, lo: number, hi: number, d: number) => {
+    const n = Number(x);
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d;
+  };
+  const out = {
+    text: hex(s.text, "FFFFFF"), active: hex(s.active, "FFE000"), outline: hex(s.outline, "000000"),
+    size: num(s.size, 40, 140, 86), outline_w: num(s.outline_w, 0, 14, 7),
+    upper: s.upper !== false, pop: s.pop !== false, offset: num(s.offset, -400, 600, 0), box: s.box === true,
+  };
+  return Object.fromEntries(SUBS_KEYS.map((k) => [k, out[k]]));
+}
+
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const db = serverClient();
   if (!db) return NextResponse.json({ error: "Supabase no está conectado" }, { status: 503 });
@@ -22,7 +40,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const layout = ["crop", "casa", "split", "split_eq", "split_game", "blur", "duo"].includes(b.layout) ? b.layout : null;
   const hook = typeof b.hook === "string" && b.hook.trim() ? b.hook.trim().slice(0, 70) : null;   // gancho alternativo (A/B)
   const narrate = b.narrate === true;   // genera una versión con voz narradora (Modo Original en modo "card")
-const quality = ["720p", "1080p", "1440p", "2160p"].includes(b.quality) ? b.quality : "1080p";
+  const quality = ["720p", "1080p", "1440p", "2160p"].includes(b.quality) ? b.quality : "1080p";
+  const subs = cleanSubs(b.subs);
 
   const { data: clip } = await db.from("clips").select("id,source_id").eq("id", params.id).maybeSingle();
   if (!clip) return NextResponse.json({ error: "Clip no encontrado" }, { status: 404 });
@@ -32,7 +51,7 @@ const quality = ["720p", "1080p", "1440p", "2160p"].includes(b.quality) ? b.qual
   const { data: busy } = await db.from("jobs").select("id").eq("type", "clip").in("status", ["queued", "running"]).contains("payload", { clip_id: params.id }).limit(1);
   if (busy && busy.length) return NextResponse.json({ error: "Este clip ya se está ajustando" }, { status: 409 });
 
-  const { error } = await insertJob(db, { source_id: clip.source_id, payload: { clip_id: params.id, start, end, layout, quality, hook, narrate } }, "clip");
+  const { error } = await insertJob(db, { source_id: clip.source_id, payload: { clip_id: params.id, start, end, layout, quality, hook, narrate, subs } }, "clip");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

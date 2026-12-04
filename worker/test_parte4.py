@@ -79,8 +79,9 @@ check("opción del trabajo gana al .env", postfx.wants(profiles.get("podcast"), 
 config.CLIP_ZOOM = "auto"
 
 # ---------------- subtítulos: tiempos con cámara lenta y color por persona
+SIN_CAJA = {"box": False}
 ws = [{"w": "uno", "start": 1.0, "end": 1.5, "spk": 0}, {"w": "dos", "start": 12.0, "end": 12.5, "spk": 1}]
-ass = render.build_ass(ws, 0, 20, tmap=postfx.make_tmap((10.0, 11.0, 0.5)), n_speakers=2)
+ass = render.build_ass(ws, 0, 20, tmap=postfx.make_tmap((10.0, 11.0, 0.5)), n_speakers=2, style=SIN_CAJA)
 def _ass_start(word):
     line = next(l for l in ass.splitlines() if l.startswith("Dialogue") and word in l)
     h, m, s = line.split(",")[1].split(":")
@@ -88,15 +89,27 @@ def _ass_start(word):
 
 check("subtítulo se corre tras la cámara lenta", 0 < _ass_start("UNO") < 2 and 12.5 < _ass_start("DOS") < 13.5)
 check("dos colores", "&H" + render._hex(speakers.PALETTE[0]) + "&" in ass)
-check("sin personas: un solo color", "&H" + render._hex(speakers.PALETTE[0]) + "&" not in render.build_ass(ws, 0, 20))
+check("sin personas: un solo color", "&H" + render._hex(speakers.PALETTE[0]) + "&" not in render.build_ass(ws, 0, 20, style=SIN_CAJA))
 check("la palabra activa se queda grande", render.WORD_HOLD in ass and "\\fscx120\\fscy120\\t(0,100,\\fscx100\\fscy100)" not in ass)
 frase = [{"w": "esto", "start": 0.0, "end": 0.3}, {"w": "es", "start": 0.3, "end": 0.5}, {"w": "brutal", "start": 0.5, "end": 0.9},
          {"w": "luego", "start": 2.0, "end": 2.4}]
-karaoke = render.build_ass(frase, 0, 4)
+karaoke = render.build_ass(frase, 0, 4, style=SIN_CAJA)
 plano = re.sub(r"\{.*?\}", "", karaoke)
 check("frase corta en una línea", "ESTO ES BRUTAL" in plano)
 check("un silencio parte la frase", "BRUTAL LUEGO" not in plano and "LUEGO" in plano)
 check("margen seguro a los lados", ",120,120," in karaoke)
+
+# OpusClip: cajita de color y una sola palabra por evento
+boxed = render.build_ass(frase, 0, 4, style={"box": True, "text": "0B0B0B", "active": "B4FF39", "outline_w": 10})
+cajas = [l for l in boxed.splitlines() if l.startswith("Dialogue") and ",CapBox," in l]
+_texto = lambda l: re.sub(r"\{.*?\}", "", l.split(",", 9)[9]).strip()
+check("estilo CapBox en el ASS", "Style: CapBox,Montserrat" in boxed and "3,14,0,2" in boxed)
+check("una palabra por caja", len(cajas) == len(frase) and all(len(_texto(l).split()) == 1 for l in cajas))
+check("color de caja por persona/activo", "\\3c&H39FFB4&" in boxed)
+check("caja OpusClip por defecto", ",CapBox," in render.build_ass(frase, 0, 4))
+check("la caja se puede apagar", ",CapBox," not in karaoke)
+larga = render.build_ass([{"w": "extraordinariamente", "start": 0.0, "end": 1.0}], 0, 2, style={"box": True})
+check("palabra larga se achica en la caja", "\\fs" in larga)
 
 # ---------------- personas
 turns = [(0, 5, "A"), (5, 10, "B")]

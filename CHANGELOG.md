@@ -18,6 +18,14 @@
 - Filtros por estado (listos, en revisión, aprobados, publicados, favoritos), búsqueda y orden por recencia, puntaje o duración.
 - Tarjetas con puntaje, duración, formatos disponibles, estado de publicación y favorito.
 
+### Subtítulos estilo OpusClip
+- Nuevo estilo por defecto: una palabra a la vez en una **cajita lima** con texto oscuro, contorno fuerte y entrada con pop.
+- Presets en Ajustes y en el editor: cajita lima, cajita amarilla, blanco + palabra lima, karaoke, neón, fuego y minimalista.
+- La cajita se puede apagar y volver al resaltado por color; el texto largo se achica solo para no salirse del cuadro.
+- El editor permite probar el estilo **solo para ese clip**: viaja con el reencolado y no cambia la marca general.
+- La vista previa karaoke usa los mismos colores, tamaño, borde, mayúsculas y pop que el video final.
+- Pruebas del worker ampliadas: ASS con `CapBox`, una palabra por evento, color por persona y ajuste de palabras largas.
+
 ## Diciembre 2026 — tanda de mejoras (panel, salud y calidad de vida)
 
 ### Panel y navegación

@@ -43,8 +43,13 @@ def process_rerender(job):
             voices.label(video, _segments, words)
 
         out = work / f"{cid}.mp4"
+        brand_cfg = brand.load(work, template=(src.get("options") or {}).get("brand_template"))
+        override = p.get("subs")
+        if isinstance(override, dict):
+            # Estilo elegido en el editor para ESTE clip; no cambia la marca general.
+            brand_cfg["subs"] = {**(brand_cfg.get("subs") or {}), **{k: v for k, v in override.items() if k in brand.SUB_KEYS}}
         render_clip(video, words, start - offset, end - offset, out, work, custom_crop=custom, layout=layout,
-                    brand=brand.load(work, template=(src.get("options") or {}).get("brand_template")), hook=(str(p.get("hook") or "").strip()[:70] or clip.get("title")),
+                    brand=brand_cfg, hook=(str(p.get("hook") or "").strip()[:70] or clip.get("title")),
                     profile=profiles.get((src.get("options") or {}).get("content_type"), (src.get("options") or {}).get("game")), opts=src.get("options"))
 
         # "Pasar a narrado": envuelve el clip con la voz narradora (Modo Original en modo "card"). Si falla, se sube el clip sin narrar.

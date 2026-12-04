@@ -9,6 +9,7 @@ import { downloadCaptions } from "@/lib/captions";
 import { isSplit, splitTop } from "@/lib/embed";
 import { tagsPara } from "@/lib/social";
 import type { Pack, Viral } from "@/lib/types";
+import { SUB_PRESETS, useBrand, type Subs } from "@/lib/useBrand";
 import { breakdown, checklist, cleanTags, risksIn } from "@/lib/viral";
 
 type EditorClip = {
@@ -90,6 +91,10 @@ export default function EditorPage({ params }: { params: { id: string } }) {
   const [showCaptions, setShowCaptions] = useState(true);
   const [loop, setLoop] = useState(false);
   const [net, setNet] = useState<Red>("tiktok");
+  const { brand } = useBrand();
+  const [subs, setSubs] = useState<Subs | null>(null);
+  const [savedSubs, setSavedSubs] = useState<Subs | null>(null);
+  const styleReady = useRef(false);
   const video = useRef<HTMLVideoElement | null>(null);
   const timeline = useRef<HTMLDivElement | null>(null);
 
@@ -123,6 +128,15 @@ export default function EditorPage({ params }: { params: { id: string } }) {
     })();
     return () => { alive = false; };
   }, [params.id]);
+
+  // Estilo de subtítulos: arranca con el guardado en Ajustes y se puede probar por clip.
+  useEffect(() => {
+    if (styleReady.current || !brand) return;
+    const v = { ...SUB_PRESETS.opus.v, ...(brand.subs || {}) };
+    setSubs(v);
+    setSavedSubs(v);
+    styleReady.current = true;
+  }, [brand]);
 
   /** Actualiza solo los datos del clip (miniaturas, estados) sin tocar lo que estás editando. */
   const refresh = useCallback(async () => {
@@ -293,11 +307,13 @@ export default function EditorPage({ params }: { params: { id: string } }) {
         body: JSON.stringify({
           start: Math.round(start * 10) / 10, end: Math.round(end * 10) / 10,
           layout, hook: hook || undefined, quality, narrate,
+          subs: subs || undefined,
         }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "No se pudo pedir el render");
       setSaved({ title, description, tags, hook, layout, start, end });
+      setSavedSubs(subs);
       setNote({ ok: true, text: "En cola. El worker está renderizando la nueva versión con tus cambios." });
     } catch (e: any) {
       setNote({ ok: false, text: e?.message || "Error inesperado" });
@@ -386,12 +402,14 @@ export default function EditorPage({ params }: { params: { id: string } }) {
     setStart(saved.start);
     setEnd(saved.end);
     setLayout(saved.layout);
+    if (savedSubs) setSubs(savedSubs);
     setNote({ ok: true, text: "Cambios descartados. Volviste a la última versión guardada." });
   }
 
   const metaDirty = title !== saved.title || description !== saved.description || tags !== saved.tags || hook !== saved.hook;
   const cutDirty = start !== saved.start || end !== saved.end || layout !== saved.layout;
-  const needsRender = cutDirty || hook !== saved.hook;
+  const styleDirty = !!subs && !!savedSubs && JSON.stringify(subs) !== JSON.stringify(savedSubs);
+  const needsRender = cutDirty || hook !== saved.hook || styleDirty;
 
   // Aviso si cierras con cambios sin guardar (no bloquea, solo pregunta al navegador).
   useEffect(() => {
@@ -417,6 +435,12 @@ export default function EditorPage({ params }: { params: { id: string } }) {
   const riesgo = [...new Set([...(clip.viral?.risks ?? []), ...risksIn(title, description, hook)])];
   const desglose = breakdown(Number(clip.viral_score) || 0, clip.viral ?? undefined, Math.round(len), title);
   const guiaSplit = Math.min(96, Math.max(4, (splitTop(layout) / 1920) * 100));
+  const previewSubs = subs ?? brand?.subs ?? SUB_PRESETS.opus.v;
+  const hexInput = (c: string) => `#${String(c || "000000").replace("#", "")}`;
+  const cambiarSubs = (p: Partial<Subs>) => setSubs((s) => ({ ...(s ?? previewSubs), ...p }));
+  const mismoEstilo = (v: Subs) => v.text === previewSubs.text && v.active === previewSubs.active && v.outline === previewSubs.outline
+    && v.size === previewSubs.size && v.outline_w === previewSubs.outline_w && v.upper === previewSubs.upper
+    && v.pop === previewSubs.pop && v.box === previewSubs.box;
   const checks = checklist({
     title,
     hashtags: tagsLimpios,
@@ -532,7 +556,7 @@ export default function EditorPage({ params }: { params: { id: string } }) {
                       )}
                       <div className="stage-ui-top"><b>Para ti</b><span>Siguiendo</span></div>
                       {hook && <div className="stage-hook"><b>{hook.slice(0, 70)}</b></div>}
-                      {showCaptions && <KaraokeCaption captions={clip.captions} current={current} />}
+                      {showCaptions && <KaraokeCaption captions={clip.captions} current={current} style={previewSubs} />}
                       <div className="stage-ui-rail" aria-hidden><span>❤</span><span>💬</span><span>↗</span></div>
                       <div className="stage-ui-bottom">
                         <b>@lacasadealofoque3</b>
@@ -695,6 +719,45 @@ export default function EditorPage({ params }: { params: { id: string } }) {
               <label>Gancho en pantalla <input value={hook} maxLength={70} onChange={(e) => setHook(e.target.value)} placeholder="¡MIRA ESTO!" /><small style={{ color: "var(--muted2)" }}>{hook.length}/70 · aparece arriba en la vista previa</small></label>
               <label>Descripción <textarea value={description} rows={3} maxLength={2200} onChange={(e) => setDescription(e.target.value)} placeholder="Texto para la publicación" /></label>
               <label>Hashtags <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="#alofoke #entrevista #dinero" /><small style={{ color: "var(--muted2)" }}>La marca se agrega sola al copiar. #fyp, #viral y #shorts se descartan.</small></label>
+
+              <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
+                  <b style={{ fontSize: 14 }}>Estilo de subtítulos</b>
+                  <Link href="/ajustes" style={{ fontSize: 12 }}>Cambiar el predeterminado →</Link>
+                </div>
+                <p style={{ color: "var(--muted)", fontSize: 13, margin: "4px 0 10px" }}>
+                  Se aplica a este clip al renderizar. La cajita es el look de OpusClip: una palabra a la vez.
+                </p>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {Object.entries(SUB_PRESETS).map(([k, p]) => (
+                    <button key={k} type="button" className={`btn sm ${mismoEstilo(p.v) ? "" : "ghost"}`}
+                      onClick={() => setSubs(p.v)} title={p.label}>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="row" style={{ gridTemplateColumns: "repeat(3,1fr)", marginTop: 12 }}>
+                  <div><label>Texto</label><input type="color" value={hexInput(previewSubs.text)} onChange={(e) => cambiarSubs({ text: e.target.value.replace("#", "").toUpperCase() })} style={{ height: 40, padding: 3 }} /></div>
+                  <div><label>{previewSubs.box ? "Caja" : "Activa"}</label><input type="color" value={hexInput(previewSubs.active)} onChange={(e) => cambiarSubs({ active: e.target.value.replace("#", "").toUpperCase() })} style={{ height: 40, padding: 3 }} /></div>
+                  <div><label>Borde</label><input type="color" value={hexInput(previewSubs.outline)} onChange={(e) => cambiarSubs({ outline: e.target.value.replace("#", "").toUpperCase() })} style={{ height: 40, padding: 3 }} /></div>
+                </div>
+                <label style={{ marginTop: 10 }}>Tamaño: {previewSubs.size}</label>
+                <input type="range" min={60} max={130} value={previewSubs.size} onChange={(e) => cambiarSubs({ size: Number(e.target.value) })} />
+                <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 10 }}>
+                  <label style={{ display: "flex", gap: 8, alignItems: "center", textTransform: "none", fontSize: 13, color: "var(--text)" }}>
+                    <input type="checkbox" checked={previewSubs.box} onChange={(e) => cambiarSubs({ box: e.target.checked })} style={{ width: "auto" }} /> Cajita en la palabra activa
+                  </label>
+                  <label style={{ display: "flex", gap: 8, alignItems: "center", textTransform: "none", fontSize: 13, color: "var(--text)" }}>
+                    <input type="checkbox" checked={previewSubs.upper} onChange={(e) => cambiarSubs({ upper: e.target.checked })} style={{ width: "auto" }} /> MAYÚSCULAS
+                  </label>
+                  <label style={{ display: "flex", gap: 8, alignItems: "center", textTransform: "none", fontSize: 13, color: "var(--text)" }}>
+                    <input type="checkbox" checked={previewSubs.pop} onChange={(e) => cambiarSubs({ pop: e.target.checked })} style={{ width: "auto" }} /> Pop
+                  </label>
+                </div>
+                <small style={{ color: styleDirty ? "var(--orange)" : "var(--muted2)", display: "block", marginTop: 8 }}>
+                  {styleDirty ? "Cambiaste el estilo: pulsa 🎞 Renderizar cambios para aplicarlo al clip." : "Míralo arriba en la vista previa."}
+                </small>
+              </div>
             </div>
           )}
 

@@ -138,7 +138,7 @@ function WatermarkSection() {
 
 function SubsSection() {
   const { brand, reload } = useBrand();
-  const [subs, setSubs] = useState<Subs>(SUB_PRESETS.classic.v);
+  const [subs, setSubs] = useState<Subs>(SUB_PRESETS.opus.v);
   const [hook, setHook] = useState(true);
   const [hookSec, setHookSec] = useState(3.5);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -163,7 +163,9 @@ function SubsSection() {
     setBusy(false);
   }
 
-  const sample = ["ESTO", "ES", "UN", "CLIP"].map((w, i) => (
+  const sample = subs.box ? (
+    <span style={{ background: toHash(subs.active), color: toHash(subs.text), padding: "4px 14px", borderRadius: 10, display: "inline-block", fontWeight: 900 }}>{subs.upper ? "PALABRA" : "palabra"}</span>
+  ) : ["ESTO", "ES", "UN", "CLIP"].map((w, i) => (
     <span key={w} style={{ color: i === 1 ? toHash(subs.active) : toHash(subs.text), marginRight: 10, display: "inline-block", transform: i === 1 && subs.pop ? "scale(1.18)" : undefined, textShadow: "0 3px 0 #000", WebkitTextStroke: `${Math.max(1, subs.outline_w / 3)}px ${toHash(subs.outline)}`, paintOrder: "stroke fill" }}>{subs.upper ? w : w.toLowerCase()}</span>
   ));
   return (
@@ -177,8 +179,8 @@ function SubsSection() {
       </select>
       <div style={{ background: "#1b1e3a", borderRadius: 12, padding: "22px 12px", textAlign: "center", fontWeight: 800, fontSize: Math.max(18, subs.size / 3), margin: "14px 0" }}>{sample}</div>
       <div className="row" style={{ gridTemplateColumns: "repeat(3,1fr)" }}>
-        <div><label>Color del texto</label><input type="color" value={toHash(subs.text)} onChange={(e) => set({ text: e.target.value })} style={{ height: 42, padding: 3 }} /></div>
-        <div><label>Palabra activa</label><input type="color" value={toHash(subs.active)} onChange={(e) => set({ active: e.target.value })} style={{ height: 42, padding: 3 }} /></div>
+        <div><label>{subs.box ? "Color del texto en la caja" : "Color del texto"}</label><input type="color" value={toHash(subs.text)} onChange={(e) => set({ text: e.target.value })} style={{ height: 42, padding: 3 }} /></div>
+        <div><label>{subs.box ? "Color de la caja" : "Palabra activa"}</label><input type="color" value={toHash(subs.active)} onChange={(e) => set({ active: e.target.value })} style={{ height: 42, padding: 3 }} /></div>
         <div><label>Borde</label><input type="color" value={toHash(subs.outline)} onChange={(e) => set({ outline: e.target.value })} style={{ height: 42, padding: 3 }} /></div>
       </div>
       <label style={{ marginTop: 12 }}>Tamaño: {subs.size}</label>
@@ -190,6 +192,7 @@ function SubsSection() {
       <div style={{ display: "flex", gap: 22, flexWrap: "wrap", marginTop: 12 }}>
         <label style={{ display: "flex", gap: 8, alignItems: "center", textTransform: "none", fontSize: 14, color: "var(--text)" }}><input type="checkbox" checked={subs.upper} onChange={(e) => set({ upper: e.target.checked })} style={{ width: "auto" }} /> MAYÚSCULAS</label>
         <label style={{ display: "flex", gap: 8, alignItems: "center", textTransform: "none", fontSize: 14, color: "var(--text)" }}><input type="checkbox" checked={subs.pop} onChange={(e) => set({ pop: e.target.checked })} style={{ width: "auto" }} /> Efecto “pop” en cada palabra</label>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", textTransform: "none", fontSize: 14, color: "var(--text)" }}><input type="checkbox" checked={subs.box} onChange={(e) => set({ box: e.target.checked })} style={{ width: "auto" }} /> Cajita de color en la palabra activa (estilo OpusClip)</label>
       </div>
       <hr style={{ border: 0, borderTop: "1px solid var(--line)", margin: "16px 0" }} />
       <label style={{ display: "flex", gap: 8, alignItems: "center", textTransform: "none", fontSize: 14, color: "var(--text)" }}><input type="checkbox" checked={hook} onChange={(e) => setHook(e.target.checked)} style={{ width: "auto" }} /> Poner texto gancho arriba al empezar el clip</label>

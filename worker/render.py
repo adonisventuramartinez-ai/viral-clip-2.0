@@ -6,8 +6,8 @@ from pathlib import Path
 import config
 
 # ---------------------------------------------------------------- subtítulos (ASS)
-DEFAULT_SUBS = {"text": "FFFFFF", "active": "FFE000", "outline": "000000", "size": config.CLIP_SUB_SIZE, "outline_w": config.CLIP_SUB_OUTLINE,
-                "upper": True, "pop": True, "offset": 0}
+DEFAULT_SUBS = {"text": "0B0B0B", "active": "B4FF39", "outline": "000000", "size": min(140, max(96, config.CLIP_SUB_SIZE)), "outline_w": max(10, config.CLIP_SUB_OUTLINE),
+                "upper": True, "pop": True, "offset": 0, "box": True}
 
 SPLIT_TOPS = {"split": 1312, "split_eq": 1000, "split_game": 780}
 DUO_H = 960
@@ -54,6 +54,8 @@ def _subs(style):
     st["size"] = int(min(140, max(40, float(st["size"]))))
     st["outline_w"] = int(min(14, max(0, float(st["outline_w"]))))
     st["offset"] = int(min(600, max(-400, float(st["offset"]))))
+    # "box" = palabra activa dentro de una cajita de color (estilo OpusClip).
+    st["box"] = bool(st.get("box"))
     return st
 
 
@@ -69,6 +71,7 @@ WrapStyle: 0
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
 Style: Cap,Montserrat,{st['size']},&H00{_hex(st['text'])},&H00{_hex(st['text'])},&H00{_hex(st['outline'], '000000')},&H96000000,-1,0,0,0,100,100,0,0,1,{st['outline_w']},6,2,120,120,{margin},1
+Style: CapBox,Montserrat,{st['size']},&H00{_hex(st['text'])},&H00{_hex(st['text'])},&H00{_hex(st['active'], '00E0FF')},&H00000000,-1,0,0,0,100,100,0,0,3,{min(14, st['outline_w'] + 4)},0,2,120,120,{margin},1
 Style: Hook,Montserrat,{min(64, config.CLIP_HOOK_SIZE)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H99000000,-1,0,0,0,100,100,0,0,3,3,1,8,86,86,250,1
 
 [Events]
@@ -86,6 +89,14 @@ def _t(sec: float) -> str:
 def _esc(text: str, upper: bool) -> str:
     text = text.upper() if upper else text
     return text.replace("{", "(").replace("}", ")").replace("\\", "/")
+
+
+def _fit(text: str, size: int) -> str:
+    """Achica una palabra muy larga para que la caja no se salga del cuadro (estilo OpusClip)."""
+    n = len(str(text or ""))
+    if n <= 14:
+        return ""
+    return f"{{\\fs{max(48, int(size * 14 / n))}}}"
 
 
 # Apertura 2.0: el gancho sigue en el cuadro 0, pero se ve como un Reel real (blanco, caja suave, sin gritos).
@@ -153,6 +164,13 @@ def build_ass(words, start, end, group=3, layout="crop", style=None, hook=None, 
         for j, w in enumerate(g2):
             t0 = max(0.0, min(limit, tmap(w["start"])))
             t1 = max(t0 + 0.1, min(limit, tmap(g2[j + 1]["start"] if j + 1 < len(g2) else w["end"])))
+            if st["box"]:
+                # OpusClip: se ve SOLO la palabra activa dentro de una cajita del color elegido.
+                # El color del hablante (si hay varios) tiñe la caja, no el texto.
+                caja = active_for(w).replace("\\c&H", "\\3c&H")
+                brinco = "{\\fscx108\\fscy108\\t(0,60,\\fscx100\\fscy100)}" if st["pop"] else ""
+                lines.append(f"Dialogue: 0,{_t(t0)},{_t(t1)},CapBox,,0,0,0,,{caja}{_fit(w['w'], st['size'])}{brinco}{_esc(w['w'], st['upper'])}\n")
+                continue
             partes = []
             for k, x in enumerate(g2):
                 partes.append((f"{active_for(x)}{pop}" if k == j else white) + _esc(x["w"], st["upper"]))
