@@ -110,8 +110,8 @@ export default function PanelPage() {
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
             <button type="button" className="btn sm ghost" disabled={!!busy}
-              onClick={() => accion("/api/jobs/requeue", { minutes: 30 }, "Trabajos reencolados")}>
-              {busy === "/api/jobs/requeue" ? "Reencolando…" : "Reencolar colgados"}
+              onClick={() => accion("/api/jobs/requeue", { minutes: 180 }, "Trabajos reencolados")}>
+              {busy === "/api/jobs/requeue" ? "Reencolando…" : "Reencolar colgados (3 h)"}
             </button>
             <button type="button" className="btn sm ghost danger" disabled={!!busy}
               onClick={() => accion("/api/jobs/clear", {}, "Trabajos con error borrados")}>

@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   if (!db) return NextResponse.json({ error: "Supabase no está conectado" }, { status: 503 });
 
   const b = await req.json().catch(() => ({}));
-  const minutos = numero(b?.minutes, 5, 24 * 60, 30);
+  const minutos = numero(b?.minutes, 5, 24 * 60, 180);
   const cutoff = new Date(Date.now() - minutos * 60_000).toISOString();
 
   try {

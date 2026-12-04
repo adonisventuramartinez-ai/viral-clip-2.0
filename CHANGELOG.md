@@ -105,6 +105,7 @@
 
 ### Arreglos
 - /api/jobs/requeue usaba una columna inexistente ("error"); ahora usa "last_error". El boton Reencolar colgados del panel vuelve a funcionar.
+- Reencolar colgados ahora espera 3 horas (antes 30 min): un video largo en pleno proceso ya no se confunde con un trabajo muerto.
 - /api/activity leia columnas inexistentes en jobs y se perdian los eventos de trabajos; corregido.
 - La barra lateral ahora sale de lib/nav.ts, la misma lista del buscador: ninguna pagina nueva queda sin acceso.
 - Eliminado components/Nav.tsx (codigo muerto del duplicado viejo dentro de worker/).
