@@ -120,6 +120,12 @@ export default function CompararPage() {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <CopyButton text={comparacionTexto} label="Copiar comparación" />
+          {elegidos.length > 0 && (
+            <CopyButton
+              text={() => `${window.location.origin}/comparar?ids=${elegidos.map((c) => c.id).join(",")}`}
+              label="Copiar enlace"
+            />
+          )}
           <button type="button" className="btn sm ghost" onClick={descargarComparacion} disabled={elegidos.length === 0}>CSV</button>
           <Link href="/biblioteca" className="btn sm ghost">Ir a la biblioteca</Link>
         </div>

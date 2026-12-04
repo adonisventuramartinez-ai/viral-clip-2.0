@@ -37,7 +37,6 @@ export const NAV: NavItem[] = [
   { href: "/salud", label: "Salud del sistema", group: "Sistema", d: "M3 12h4l2-5 3 10 2-5h5" },
   { href: "/atajos", label: "Atajos de teclado", group: "Sistema", d: "M4 7h16v10H4zM8 11h.01M12 11h.01M16 11h.01M8 14h8" },
   { href: "/ajustes", label: "Ajustes IA", group: "Sistema", d: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 1a7 7 0 0 0-2-1l-.5-2h-5L9 8a7 7 0 0 0-2 1L5 8l-2 4 2 1a7 7 0 0 0 0 2l-2 1 2 4 2-1a7 7 0 0 0 2 1l.5 2h5l.5-2a7 7 0 0 0 2-1l2 1 2-4-2-1" },
-  { href: "/ayuda", label: "Ayuda", group: "Sistema", d: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01" },
-];
+  { href: "/ayuda", label: "Ayuda", group: "Sistema", d: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01" },];
 
 export const NAV_GROUPS = ["Crear", "Analizar", "Publicar", "Biblioteca", "Sistema"];

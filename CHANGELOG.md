@@ -90,3 +90,7 @@
 
 ### Comparar
 - Exportacion de la comparacion a CSV.
+## Diciembre 2026 - ayuda completa y enlaces
+
+- /ayuda reescrita: flujo recomendado en 7 pasos, 10 preguntas frecuentes y reglas de la casa.
+- Comparar: boton para copiar un enlace con los clips ya elegidos.
