@@ -117,7 +117,8 @@ def publish_post(post, clip, db, workdir=None, fb=None, ig=None, yt=None):
                 import publisher_yt as yt
             tags = (((clip.get("pack") or {}).get("shorts") or {}).get("hashtags") if isinstance(clip.get("pack"), dict) else None) or clip.get("hashtags")
             jpg = _cover_bytes(clip, db)
-            return yt.publish(f.read_bytes(), title, text, tags, thumb=jpg) if jpg else yt.publish(f.read_bytes(), title, text, tags)
+            syn = {"synthetic": True} if packager.is_ai_made(clip) and config.AI_DISCLOSURE else {}
+            return yt.publish(f.read_bytes(), title, text, tags, thumb=jpg, **syn) if jpg else yt.publish(f.read_bytes(), title, text, tags, **syn)
         raise RuntimeError(f"red desconocida: {net}")
     finally:
         f.unlink(missing_ok=True)

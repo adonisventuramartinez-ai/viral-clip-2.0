@@ -42,13 +42,20 @@ def client():
         endpoint = _env("R2_ENDPOINT") or (f"https://{account}.r2.cloudflarestorage.com" if account else "")
         if not endpoint:
             raise RuntimeError("Falta R2_ACCOUNT_ID (o R2_ENDPOINT) en worker/.env")
-        _client = boto3.client(
-            "s3",
+        kw = dict(
             endpoint_url=endpoint,
             aws_access_key_id=_env("R2_ACCESS_KEY_ID"),
             aws_secret_access_key=_env("R2_SECRET_ACCESS_KEY"),
             region_name=_env("R2_REGION", "auto"),
         )
+        try:  # boto3 nuevo: no añadir checksum a las URLs firmadas (Tigris/R2 + Chrome dan ERR_INVALID_RESPONSE)
+            from botocore.config import Config
+
+            kw["config"] = Config(request_checksum_calculation="when_required",
+                                  response_checksum_validation="when_required")
+        except TypeError:   # botocore viejo: no conoce esas opciones y ya no añade el checksum
+            pass
+        _client = boto3.client("s3", **kw)
     return _client
 
 

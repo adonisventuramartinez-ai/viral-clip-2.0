@@ -19,6 +19,10 @@ async function s3() {
     cached = new S3Client({
       endpoint,
       region: process.env.R2_REGION || "auto",
+      // El SDK nuevo mete "x-amz-checksum-mode=ENABLED" en las URLs firmadas de descarga y Tigris/R2
+      // responden algo que Chrome rechaza (ERR_INVALID_RESPONSE). Solo pedir checksum cuando es obligatorio.
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
       credentials: {
         accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
         secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",

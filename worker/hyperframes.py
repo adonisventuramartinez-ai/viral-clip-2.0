@@ -112,6 +112,7 @@ LOOKS = {
     "cosmos": ((22, 110, 168), (57, 230, 255), (2, 5, 12)),
     "gold": ((176, 120, 28), (255, 209, 92), (5, 5, 5)),
     "violet": ((96, 58, 190), (172, 126, 255), (3, 2, 7)),
+    "toon": ((70, 110, 255), (255, 160, 90), (10, 8, 40)),   # animación 3D: azul vivo + naranja cálido
 }
 
 # Cada formato viral entra con su propia paleta, como sus escenas.
@@ -119,6 +120,9 @@ THEMES = {
     "cine": {"look": "warm", "cta_look": "ember", "hot": "#ff7a1a", "amber": "#ffb35c",
              "ink": "#fff6e9", "foot": "rgba(255,246,233,.74)", "shadow": "0 16px 52px rgba(0,0,0,.62)",
              "kicker": "CINE IA"},
+    "pixar": {"look": "toon", "cta_look": "toon", "hot": "#ff5d8f", "amber": "#ffd23f",
+              "ink": "#fffaf0", "foot": "rgba(255,250,240,.78)", "shadow": "0 14px 44px rgba(20,10,60,.55)",
+              "kicker": "ANIMACIÓN 3D"},
     "misterio": {"look": "mystery", "cta_look": "night", "hot": "#d8323a", "amber": "#ffd84d",
                  "ink": "#f4f7fb", "foot": "rgba(220,232,246,.72)", "shadow": "0 16px 52px rgba(0,0,0,.72)",
                  "kicker": "CASO REAL"},

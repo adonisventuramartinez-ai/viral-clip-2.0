@@ -16,6 +16,7 @@ import uuid
 from pathlib import Path
 
 import agnes
+import localimg
 import config
 import db
 import extras
@@ -25,11 +26,56 @@ import logx
 import storyvideo
 
 W, H, FPS = storyvideo.W, storyvideo.H, storyvideo.FPS
-MAX_SCENES = 8
+MAX_SCENES = 12
 ZOOM = 0.26          # cuánto acerca el plano mientras dura (punch-in)
 SHAKE = True         # temblor leve de cámara en mano
 SAT = 1.16           # saturación (la referencia venía en 147 de 255)
 GAMMA = 1.12         # levanta las sombras: los clips IA salen muy oscuros
+
+# Estilos visuales. "cine" = película real cálida; "pixar" = animación 3D de largometraje.
+STYLES = {
+    "cine": {
+        "card_fmt": "cine", "label": "Cine IA", "fixed_seed": False, "cut": 1.9,
+        "grade": {"zoom": 0.26, "shake": True, "sat": 1.16, "gamma": 1.12, "contrast": 1.06},
+        "default_look": ("cinematic 35mm film look, warm golden hour light, "
+                         "rich warm color grade, volumetric dust"),
+        "rules": ('"visual": prompt en INGLÉS para un generador de video. Debe describir UNA sola toma\n'
+                  "  cinematográfica vertical con MUCHO movimiento visible: la persona camina, gira o\n"
+                  "  trabaja, el viento mueve la ropa, hay humo, chispas o polvo en el aire y la cámara\n"
+                  "  se desplaza. La luz debe ser cálida y BIEN ILUMINADA (nunca una escena negra):\n"
+                  "  atardecer dorado, ventanas encendidas, lámparas de tungsteno. Mismo personaje y mismo\n"
+                  "  estilo en todas las escenas, lente 35mm. Prohibido pedir texto, letras, logos, marcas\n"
+                  "  de agua o personas reales."),
+        "tail": ("Vertical 9:16 composition, cinematic color grade, bright warm exposure, well lit with "
+                 "glowing golden light, visible midtones, not dark, not underexposed. strong visible motion: "
+                 "the subject moves, walks and turns, wind in the fabric, dust and sparks floating, the "
+                 "camera pushes in."),
+        "tags": ["#cine", "#historiasreales", "#datoscuriosos"],
+    },
+    "pixar": {
+        "card_fmt": "pixar", "label": "Animación 3D", "fixed_seed": True, "cut": 3.2,
+        "grade": {"zoom": 0.16, "shake": False, "sat": 1.08, "gamma": 1.04, "contrast": 1.03},
+        "default_look": ("high-end 3D animated feature film look, Pixar-quality CGI, soft subsurface "
+                         "scattering skin, rounded stylized shapes, detailed fabric and hair, "
+                         "global illumination, volumetric light, shallow depth of field, vibrant colors"),
+        "rules": ('"visual": prompt en INGLÉS para un generador de video. UNA sola toma de película de\n'
+                  "  animación 3D estilo largometraje (Pixar-quality CGI): personaje estilizado de ojos grandes y\n"
+                  "  muy expresivos, formas redondeadas, piel suave, ropa y pelo con detalle, decorado rico,\n"
+                  "  luz cálida volumétrica, colores vivos y bien iluminados (nunca oscuro). ACTUACIÓN\n"
+                  "  exagerada: la emoción se ve en la cara y el cuerpo (sorpresa, miedo, alegría), con una\n"
+                  "  acción clara y la cámara en movimiento (dolly, travelling, push-in).\n"
+                  "  Prohibido pedir texto, letras, logos, marcas de agua, personas reales o personajes\n"
+                  "  existentes de cualquier estudio: inventa un personaje original."),
+        "tail": ("Vertical 9:16 composition, 3D animated movie frame, expressive character acting, "
+                 "bright vibrant colors, soft cinematic lighting, smooth camera motion, clean render."),
+        "tags": ["#animacion3d", "#cuentos", "#historia"],
+    },
+}
+
+
+def style_of(fmt):
+    return STYLES.get(str(fmt or "cine").lower(), STYLES["cine"])
+
 
 _PLAN_PROMPT = """Eres guionista y director de shorts cinematográficos virales en español.
 
@@ -45,18 +91,15 @@ Estructura de las {n} escenas:
 
 Reglas:
 - "narra": lo que dice la voz, 12 a 16 palabras por escena, español neutro, frases cortas.
-- "visual": prompt en INGLÉS para un generador de video. Debe describir UNA sola toma
-  cinematográfica vertical con MUCHO movimiento visible: la persona camina, gira o
-  trabaja, el viento mueve la ropa, hay humo, chispas o polvo en el aire y la cámara
-  se desplaza. La luz debe ser cálida y BIEN ILUMINADA (nunca una escena negra):
-  atardecer dorado, ventanas encendidas, lámparas de tungsteno. Mismo personaje y mismo
-  estilo en todas las escenas, lente 35mm. Prohibido pedir texto, letras, logos, marcas
-  de agua o personas reales.
+- {visual_rules}
+- "character": descripción FIJA en inglés (25-40 palabras) del protagonista: edad, rasgos, ropa y
+  colores exactos. Se repite en todas las escenas para que sea siempre el mismo personaje.
 - No inventes nombres, fechas ni cifras verificables: si no lo sabes, di "un hombre",
   "una ciudad", "hace años".
 
 Devuelve SOLO este JSON:
 {{"title": "titular de 6 a 10 palabras", "style": "descripción corta en inglés del look fijo",
+ "character": "…",
  "scenes": [{{"narra": "…", "visual": "…"}}], "hashtags": ["#tema", "#tema2", "#tema3"]}}"""
 
 
@@ -85,34 +128,64 @@ def _parse(text):
     tags = [str(t) for t in (d.get("hashtags") or []) if str(t).startswith("#")][:6]
     return {"title": str(d.get("title") or "").strip()[:100],
             "style": " ".join(str(d.get("style") or "").split())[:300],
+            "character": " ".join(str(d.get("character") or "").split())[:400],
             "scenes": scenes, "hashtags": tags}
 
 
-def make_plan(tema, script, seconds):
+def make_plan(tema, script, seconds, fmt="cine"):
     import llm
-    n = max(4, min(MAX_SCENES, round(seconds / 6)))
+    n = max(4, min(MAX_SCENES, round(seconds / 6.5)))
     guion = ("Respeta este guion, solo divídelo en escenas y escribe el visual de cada una:\n" + script) \
         if script else ""
     prompt = _PLAN_PROMPT.format(seconds=seconds, tema=tema or "el guion de abajo",
-                                guion=guion, n=n, n2=max(3, n - 1))
+                                guion=guion, n=n, n2=max(3, n - 1),
+                                visual_rules=style_of(fmt)["rules"])
     print("  Cine IA: pidiéndole el guion a la IA…", flush=True)
     plan = llm.ask(prompt, check=_parse)
     if not plan:
         raise RuntimeError("La IA no devolvió un guion válido. Pega un guion a mano y reintenta.")
-    print(f"  Cine IA: {len(plan['scenes'])} escenas · {plan['title'][:60]}", flush=True)
+    print(f"  {style_of(fmt)['label']}: {len(plan['scenes'])} escenas · {plan['title'][:60]}", flush=True)
     return plan
 
 
-def _visual(plan, sc, index):
-    style = plan.get("style") or ("cinematic 35mm film look, warm golden hour light, "
-                                  "rich warm color grade, volumetric dust")
-    return (f"{sc['visual']}. {style}. Vertical 9:16 composition, cinematic color grade, "
-            f"bright warm exposure, well lit with glowing golden light, visible midtones, "
-            f"not dark, not underexposed. "
-            f"strong visible motion: the subject moves, walks and turns, wind in the fabric, "
-            f"dust and sparks floating, the camera pushes in. "
-            f"No text, no captions, no logos, no watermark. "
-            f"Shot {index + 1}, same protagonist and wardrobe as the rest of the short.")
+def _visual(plan, sc, index, fmt="cine"):
+    st = style_of(fmt)
+    look = plan.get("style") or st["default_look"]
+    who = plan.get("character") or ""
+    cast = (f"Protagonist (identical in every shot): {who}. " if who
+            else f"Shot {index + 1}, same protagonist and wardrobe as the rest of the short. ")
+    return (f"{cast}{sc['visual']}. {look}. {st['tail']} "
+            f"No text, no captions, no logos, no watermark.")
+
+
+_IMG_LOOK = {
+    "pixar": "3D animated movie still, Pixar style CGI, big expressive eyes, soft studio lighting, vibrant colors, highly detailed, bright",
+    "cine": "cinematic film still, 35mm, warm golden light, highly detailed, bright",
+}
+
+
+def _image_prompt(plan, sc, index, fmt="cine"):
+    """Prompt corto (Stable Diffusion corta a ~77 tokens): personaje + escena + look."""
+    who = (plan.get("character") or "")[:160]
+    scene = sc["visual"][:170]
+    return f"{_IMG_LOOK.get(fmt, _IMG_LOOK['cine'])}, {who}, {scene}"
+
+
+def _make_image(plan, sc, index, fmt, img):
+    """Una imagen de la escena: primero tu PC (gratis), si no Agnes. Escribe en `img`."""
+    if localimg.configured():
+        try:
+            seed = 777 if style_of(fmt)["fixed_seed"] else 777 + index
+            img.write_bytes(localimg.create_image(_image_prompt(plan, sc, index, fmt), seed=seed))
+            print(f"    imagen IA local · {img.stat().st_size // 1024} KB", flush=True)
+            return
+        except localimg.LocalImgError as e:
+            if not agnes.configured():
+                raise
+            print(f"    imagen local falló ({str(e)[:100]}); uso Agnes.", flush=True)
+    data, acc = agnes.create_image(_visual(plan, sc, index, fmt), size="2K", ratio="9:16")
+    img.write_bytes(data)
+    print(f"    imagen IA en cuenta #{acc} · {len(data) // 1024} KB", flush=True)
 
 
 # --------------------------------------------------------------------- cortes
@@ -122,34 +195,36 @@ def _run(cmd, cwd=None, timeout=900):
         raise RuntimeError("ffmpeg falló: " + (r.stderr or "")[-400:])
 
 
-def _vf(seconds, zoom_in, pan=0.5):
+def _vf(seconds, zoom_in, pan=0.5, grade=None):
     """Cadena de filtros de un plano: cámara en mano + punch-in + color cálido."""
+    g = grade or {}
     frames = max(2, round(seconds * FPS))
-    a = ZOOM
+    a = g.get("zoom", ZOOM)
+    SHAKE_ = g.get("shake", SHAKE)
     z = f"1+{a}*on/{frames}" if zoom_in else f"max(1.001,{1 + a}-{a}*on/{frames})"
     shake = (f"crop=1296:2304:'(iw-1296)/2+7*sin(t*2.1)':"
-             f"'(ih-2304)/2+7*cos(t*1.7)',") if SHAKE else ""
+             f"'(ih-2304)/2+7*cos(t*1.7)',") if SHAKE_ else ""
     return (f"scale=1400:2489:flags=lanczos,{shake}"
             f"zoompan=z='{z}':x='(iw-iw/zoom)*{pan}':y='(ih-ih/zoom)*0.45':"
             f"d=1:s={W}x{H}:fps={FPS},"
-            f"eq=saturation={SAT}:contrast=1.06:gamma={GAMMA},setsar=1")
+            f"eq=saturation={g.get('sat', SAT)}:contrast={g.get('contrast', 1.06)}:gamma={g.get('gamma', GAMMA)},setsar=1")
 
 
-def _shot(clip, out, offset, seconds, zoom_in, pan=0.5):
+def _shot(clip, out, offset, seconds, zoom_in, pan=0.5, grade=None):
     """Un corte de `seconds` desde `clip`, con punch-in/out y paneo leve (~1,8 s por plano)."""
     frames = max(2, round(seconds * FPS))
     _run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1",
           "-ss", f"{max(0.0, offset):.3f}", "-i", str(clip), "-t", f"{seconds:.3f}",
-          "-vf", _vf(seconds, zoom_in, pan), "-frames:v", str(frames), "-an",
+          "-vf", _vf(seconds, zoom_in, pan, grade), "-frames:v", str(frames), "-an",
           "-c:v", "libx264", "-preset", config.CLIP_PRESET, "-crf", "18",
           "-pix_fmt", "yuv420p", str(out)])
 
 
-def _still_shot(img, out, seconds, zoom_in, pan=0.5):
+def _still_shot(img, out, seconds, zoom_in, pan=0.5, grade=None):
     """Punch-in/out sobre una foto fija (respaldo cuando no hay video)."""
     frames = max(2, round(seconds * FPS))
     _run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(FPS),
-          "-i", str(img), "-vf", _vf(seconds, zoom_in, pan), "-frames:v", str(frames), "-an",
+          "-i", str(img), "-vf", _vf(seconds, zoom_in, pan, grade), "-frames:v", str(frames), "-an",
           "-c:v", "libx264", "-preset", config.CLIP_PRESET, "-crf", "18",
           "-pix_fmt", "yuv420p", str(out)])
 
@@ -186,7 +261,7 @@ def _music(final, work, total):
 
 
 # --------------------------------------------------------------------- proceso
-def _photo_shots(img, work, tag, seconds, shots):
+def _photo_shots(img, work, tag, seconds, shots, grade=None):
     """Planos 2.5D desde una imagen IA (para cuando la cola de video está llena)."""
     from PIL import Image
     im = Image.open(img).convert("RGB")
@@ -203,7 +278,7 @@ def _photo_shots(img, work, tag, seconds, shots):
                                                    Image.LANCZOS).save(still, quality=93)
         out = work / f"{tag}_{k}.mp4"
         _still_shot(still, out, seconds / shots, zoom_in=(k % 2 == 0),
-                    pan=(0.5, 0.34, 0.66)[k % 3])
+                    pan=(0.5, 0.34, 0.66)[k % 3], grade=grade)
         parts.append(out)
     return parts
 
@@ -215,7 +290,7 @@ def _lane(fn, index, lane):
     return fn(index)
 
 
-def _prefetch(plan, scenes, work, durs, log=print):
+def _prefetch(plan, scenes, work, durs, log=print, fmt="cine"):
     """Pide los clips de video a Agnes repartidos entre las cuentas.
 
     Cada cuenta aguanta UN video a la vez (si pides dos, el segundo recibe 503
@@ -236,8 +311,10 @@ def _prefetch(plan, scenes, work, durs, log=print):
     def one(i):
         want = max(4, min(12, int(round(durs[i])) + 1))
         log(f"  Cine IA: pidiendo clip {i + 1}/{len(scenes)} ({want}s)…")
-        data, acc = agnes.create_video(_visual(plan, scenes[i], i), seconds=want,
-                                       aspect="9:16", seed=1200 + i)
+        # pixar: misma semilla en todas las escenas = mismo personaje y mismo look
+        seed = 1200 if style_of(fmt)["fixed_seed"] else 1200 + i
+        data, acc = agnes.create_video(_visual(plan, scenes[i], i, fmt), seconds=want,
+                                       aspect="9:16", seed=seed)
         tmp = work / f"clip_{i}.part"
         tmp.write_bytes(data)
         tmp.replace(work / f"clip_{i}.mp4")
@@ -261,13 +338,15 @@ def _prefetch(plan, scenes, work, durs, log=print):
     return len(fails) < len(pending)
 
 
-def build(plan, voice, work, st=None, alive=None):
+def build(plan, voice, work, st=None, alive=None, fmt="cine"):
+    style = style_of(fmt)
+    grade = style["grade"]
     st = st or logx.Stages()
     alive = alive or (lambda: None)
     scenes = plan["scenes"]
     words_all, segs, audio = [], [], []
     media = (os.environ.get("AGNES_MEDIA") or "auto").strip().lower()
-    video_ok = media not in ("imagen", "image", "foto", "fotos")
+    video_ok = media not in ("imagen", "image", "foto", "fotos") and agnes.configured()
 
     # 1) voz de cada escena (rápido) para saber cuánto dura y pedir el clip exacto
     durs, spoken = [], []
@@ -281,7 +360,7 @@ def build(plan, voice, work, st=None, alive=None):
     # 2) clips IA en paralelo: con 3-5 cuentas un short de 45 s sale en minutos
     if video_ok:
         st.begin("video IA")
-        video_ok = _prefetch(plan, scenes, work, durs)
+        video_ok = _prefetch(plan, scenes, work, durs, fmt=fmt)
 
     # 3) planos, cortes y montaje
     cursor = 0.0
@@ -292,7 +371,7 @@ def build(plan, voice, work, st=None, alive=None):
             words_all.append({"w": w["w"], "start": cursor + w["start"], "end": cursor + w["end"]})
 
         clip = work / f"clip_{i}.mp4"
-        shots = max(2, min(7, round(d / 1.9)))
+        shots = max(2, min(7, round(d / style["cut"])))
         if clip.exists() and clip.stat().st_size >= 20000:
             clip_len = storyvideo._dur(clip) or d
             each = d / shots
@@ -302,16 +381,14 @@ def build(plan, voice, work, st=None, alive=None):
                 span = max(0.5, clip_len - each - 0.15)
                 offset = (k * each * 0.85) % span
                 _shot(clip, out, offset, each, zoom_in=(k % 2 == 0),
-                      pan=(0.5, 0.34, 0.66)[k % 3])
+                      pan=(0.5, 0.34, 0.66)[k % 3], grade=grade)
                 parts.append(out)
             mode = "video"
         else:
             img = work / f"escena_{i}.jpg"
             if not img.exists():
-                data, acc = agnes.create_image(_visual(plan, sc, i), size="2K", ratio="9:16")
-                img.write_bytes(data)
-                print(f"    imagen IA en cuenta #{acc} · {len(data) // 1024} KB", flush=True)
-            parts = _photo_shots(img, work, f"seg_{i}", d, shots)
+                _make_image(plan, sc, i, fmt, img)
+            parts = _photo_shots(img, work, f"seg_{i}", d, shots, grade=grade)
             mode = "imagen"
         seg = work / f"seg_{i}.mp4"
         _concat(parts, seg, work)
@@ -324,7 +401,7 @@ def build(plan, voice, work, st=None, alive=None):
     if (os.environ.get("CINE_CARDS") or "1").strip().lower() not in ("0", "off", "no", "false"):
         st.begin("tarjetas")
         hyperframes.wrap(segs, audio, words_all, title=plan.get("title") or "",
-                         fmt="cine", foot_left="Cine IA", work=work, log=print)
+                         fmt=style["card_fmt"], foot_left=style["label"], work=work, log=print)
 
     st.begin("montaje")
     listing = work / "video.txt"
@@ -356,15 +433,16 @@ def build(plan, voice, work, st=None, alive=None):
 
 def process(job):
     sid = job["source_id"]
+    fmt = "pixar" if str((job.get("payload") or {}).get("format") or "").lower() == "pixar" else "cine"
     src = db.get_source(sid) or {}
     p = job.get("payload") or {}
-    if not agnes.configured():
-        raise RuntimeError("El formato Cine IA necesita una cuenta gratis de Agnes AI: "
-                           "crea la llave en platform.agnes-ai.com y agrégala en "
-                           "worker/agnes_keys.txt.")
+    if not (agnes.configured() or localimg.configured()):
+        raise RuntimeError("Este formato necesita un generador de IA: una cuenta gratis de Agnes AI "
+                           "(platform.agnes-ai.com -> worker/agnes_keys.txt) o Stable Diffusion en tu PC "
+                           "(LOCAL_SD_URL en worker/.env).")
     voice = storyvideo.VOICES.get(str(p.get("voice") or storyvideo.DEFAULT_VOICE).lower(),
                                   storyvideo.VOICES[storyvideo.DEFAULT_VOICE])
-    seconds = max(25, min(75, int(p.get("seconds") or 45)))
+    seconds = max(25, min(90, int(p.get("seconds") or 65)))
     tema = " ".join(str(p.get("tema") or p.get("prompt") or src.get("title") or "").split())[:300]
     script = str(p.get("guion") or p.get("script") or "").strip()[:4000]
     if not tema and not script:
@@ -386,14 +464,14 @@ def process(job):
 
         st.begin("guion")
         db.set_source(sid, status="analyzing", error=None)
-        plan = make_plan(tema, script, seconds)
+        plan = make_plan(tema, script, seconds, fmt)
         title = plan.get("title") or tema or "Short"
         print(f"  Cine IA: {len(plan['scenes'])} escenas · voz {voice} · "
               f"{agnes.accounts()['total']} cuenta(s) Agnes", flush=True)
 
         st.begin("video IA")
         db.set_source(sid, status="clipping")
-        final, words_all, total = build(plan, voice, work, st=st, alive=alive)
+        final, words_all, total = build(plan, voice, work, st=st, alive=alive, fmt=fmt)
         alive()
 
         st.begin("subida")
@@ -401,12 +479,13 @@ def process(job):
         path = f"{sid}/{cid}.mp4"
         db.upload_clip(path, final)
         narra = " ".join(sc["narra"] for sc in plan["scenes"])
-        tags = plan.get("hashtags") or ["#cine", "#historiasreales", "#datoscuriosos"]
+        tags = plan.get("hashtags") or style_of(fmt)["tags"]
         desc = narra[:1200] + "\n\n" + " ".join(tags)
         m = {
             "title": title[:100],
             "score": 86,
-            "reason": "Short cinematográfico con video IA, gancho, voz y subtítulos.",
+            "reason": ("IA · Short de animación 3D con video IA, gancho, voz y subtítulos." if fmt == "pixar"
+                       else "IA · Short cinematográfico con video IA, gancho, voz y subtítulos."),
             "abs_start": 0.0,
             "abs_end": storyvideo._dur(final) or total,
             "description": desc,

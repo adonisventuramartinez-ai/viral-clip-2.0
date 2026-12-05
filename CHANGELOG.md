@@ -1,5 +1,12 @@
 # Novedades de ClipForge 2.0
 
+## Diciembre 2026 — video con IA más fuerte
+- Nuevo formato **Animación 3D** (estilo película 3D): personaje fijo en todas las escenas, misma semilla, color y cámara propios.
+- Los shorts con IA ahora alcanzan la duración pedida (hasta 90 s; por defecto 65 s, sobre el mínimo de 1 min de TikTok).
+- Etiqueta "Contenido creado con ayuda de IA" al publicar y marca de contenido sintético en YouTube (`AI_DISCLOSURE=0` la quita).
+- Imágenes con IA gratis en tu PC con Stable Diffusion (`LOCAL_SD_URL`, guía en `worker/IMAGENES-LOCAL.md`).
+- Descargas firmadas sin `x-amz-checksum-mode` (arreglo del `ERR_INVALID_RESPONSE` con Tigris/R2).
+
 ## Parte 4 — Calibración del score y A/B de ganchos
 - Pantalla **Calibración y A/B** (`/calibracion`): compara el score de la IA con vistas y reacciones reales y solo propone un ajuste si mejora de verdad (con prueba contra la suerte).
 - A/B de ganchos: el worker crea un retador con otro gancho, mide ambos y aprende qué ángulos ganan.

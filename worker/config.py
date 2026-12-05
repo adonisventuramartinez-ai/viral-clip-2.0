@@ -232,6 +232,9 @@ LOGO_PATH = os.environ.get("LOGO_PATH", "")
 
 # --- Marca de agua (texto) ---
 WATERMARK_TEXT = os.environ.get("WATERMARK_TEXT", "").strip()
+# Etiqueta de contenido hecho con IA al publicar (TikTok/YouTube/Meta la piden). AI_DISCLOSURE=0 la quita.
+AI_DISCLOSURE = (os.environ.get("AI_DISCLOSURE") or "1").strip().lower() not in ("0", "false", "no", "off")
+AI_DISCLOSURE_TEXT = (os.environ.get("AI_DISCLOSURE_TEXT") or "🤖 Contenido creado con ayuda de IA").strip()
 WATERMARK_POS = (os.environ.get("WATERMARK_POS") or "br").strip().lower()  # tl, tr, bl, br, center
 WATERMARK_SIZE = max(12, min(60, int(os.environ.get("WATERMARK_SIZE") or 18)))
 WATERMARK_OPACITY = min(1.0, max(0.1, float(os.environ.get("WATERMARK_OPACITY") or 0.6)))

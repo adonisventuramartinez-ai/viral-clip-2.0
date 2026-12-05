@@ -36,7 +36,7 @@ except Exception:        # noqa: BLE001
 W, H, FPS = 1080, 1920, 30
 PAUSE = 0.18                     # respiro entre escenas (segundos)
 RATE, PITCH = "+8%", "-2Hz"
-MAX_SCENES = 8
+MAX_SCENES = 14                  # ~6 s de voz por escena: 14 escenas alcanzan los 90 s
 
 VOICES = {"hombre": "es-DO-EmilioNeural", "mujer": "es-DO-RamonaNeural"}
 DEFAULT_VOICE = "hombre"
@@ -285,9 +285,7 @@ def make_plan(tema, script, fmt, seconds):
         print("  Guion: usando el que escribiste a mano", flush=True)
         return plan_from_script(script)
     import llm
-    n = 6 if seconds <= 45 else 7
-    if seconds <= 32:
-        n = 5
+    n = max(5, min(MAX_SCENES, round(seconds / 6)))   # cada escena dura ~6 s de voz; así el video llega a la duración pedida
     prompt = _PLAN_PROMPT.format(seconds=seconds, tema=tema, fmt_label=FORMATS[fmt]["label"],
                                  hint=FORMATS[fmt]["hint"], n=n, n2=n - 1)
     print("  Guion: pidiéndole la historia a la IA…", flush=True)
@@ -711,7 +709,7 @@ def process(job):
     if fmt not in FORMATS:
         fmt = "misterio"
     voice = VOICES.get(str(p.get("voice") or DEFAULT_VOICE).lower(), VOICES[DEFAULT_VOICE])
-    seconds = max(25, min(75, int(p.get("seconds") or 45)))
+    seconds = max(25, min(90, int(p.get("seconds") or 65)))
     tema = " ".join(str(p.get("tema") or p.get("prompt") or src.get("title") or "").split())[:300]
     script = str(p.get("guion") or p.get("script") or "").strip()[:4000]
     if not tema and not script:
@@ -754,7 +752,7 @@ def process(job):
         m = {
             "title": title[:100],
             "score": 82,
-            "reason": f"Short contado ({FORMATS[fmt]['label']}) con gancho, voz y subtítulos.",
+            "reason": f"IA · Short contado ({FORMATS[fmt]['label']}) con gancho, voz y subtítulos.",
             "abs_start": 0.0,
             "abs_end": _dur(final) or total,
             "description": desc,

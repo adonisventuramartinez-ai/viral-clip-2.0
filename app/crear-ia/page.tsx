@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-type Fmt = "misterio" | "historia" | "ciencia" | "dinero" | "3d" | "cine";
+type Fmt = "misterio" | "historia" | "ciencia" | "dinero" | "3d" | "cine" | "pixar";
 
 const FORMATS: { id: Fmt; emoji: string; name: string; desc: string; color: string; grad: string }[] = [
   {
@@ -34,6 +34,11 @@ const FORMATS: { id: Fmt; emoji: string; name: string; desc: string; color: stri
     desc: "Clips de video generados con IA (gratis), cortes cada 2 s, luz cálida y personajes reales. El look de los shorts que pegan.",
     color: "#ff9f43", grad: "linear-gradient(160deg,#3b2413,#0a0603)",
   },
+  {
+    id: "pixar", emoji: "🧸", name: "Animación 3D",
+    desc: "Cuentos en animación 3D estilo película de estudio: personaje original con ojos grandes y expresivos, luz suave y colores vivos. Video IA real, no dibujos fijos.",
+    color: "#ff5d8f", grad: "linear-gradient(160deg,#3a2a7a,#ff9a5a)",
+  },
 ];
 
 const TEMAS: Record<Fmt, string> = {
@@ -43,9 +48,17 @@ const TEMAS: Record<Fmt, string> = {
   dinero: "El millonario que quebró en 24 horas por una sola firma",
   "3d": "Cómo funciona un teléfono por dentro, explicado en 3D",
   cine: "La condenaron a girar el último engranaje de una máquina",
+  pixar: "El robot de la basura que soñaba con ver las estrellas",
+};
+
+const GUION_PIXAR = {
+  fmt: "pixar" as Fmt, title: "El robot que soñaba con estrellas",
+  guion:
+    "Cada noche, un pequeño robot recogía la basura de una ciudad que nunca lo miraba. Se llamaba Tuerca y tenía un solo sueño: ver las estrellas. Pero las luces de la ciudad eran tan fuertes que el cielo siempre estaba apagado. Una noche, Tuerca juntó latas, cables y una linterna vieja. Construyó un telescopio torcido en el techo más alto. Cuando por fin apuntó al cielo, la ciudad entera se quedó sin luz por un apagón. Y apareció el cielo más brillante que nadie había visto. Los vecinos salieron a mirar, y por primera vez saludaron al robot. A veces hace falta apagar el ruido para ver lo que brilla.",
 };
 
 const GUIONES: { fmt: Fmt; title: string; guion: string }[] = [
+  GUION_PIXAR,
   {
     fmt: "misterio", title: "La llamada de las 3 AM",
     guion:
@@ -98,7 +111,7 @@ export default function CrearIA() {
   const [tema, setTema] = useState("");
   const [guion, setGuion] = useState("");
   const [voice, setVoice] = useState("hombre");
-  const [seconds, setSeconds] = useState(45);
+  const [seconds, setSeconds] = useState(65);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -239,6 +252,9 @@ export default function CrearIA() {
               <option value={30}>30 s</option>
               <option value={45}>45 s</option>
               <option value={60}>60 s</option>
+              <option value={65}>65 s · cumple el mínimo de 1 min de TikTok</option>
+              <option value={75}>75 s</option>
+              <option value={90}>90 s</option>
             </select>
           </div>
         </div>

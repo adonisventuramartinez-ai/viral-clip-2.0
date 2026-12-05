@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Formatos de shorts con IA — ejemplos</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0b0d12; color: #e9edf5; padding: 28px 24px 40px;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  h1 { font-size: 20px; letter-spacing: .2px; }
+  h1 span { color: #7c8aa5; font-weight: 500; font-size: 14px; }
+  .grid { display: flex; gap: 22px; margin-top: 22px; flex-wrap: wrap; }
+  .item { width: 248px; }
+  .phone {
+    position: relative; width: 248px; aspect-ratio: 9 / 16; border-radius: 18px;
+    overflow: hidden; background: #000; box-shadow: 0 18px 40px #0008, 0 0 0 1px #ffffff14;
+    isolation: isolate;
+  }
+  .cap {
+    position: absolute; left: 12px; right: 12px; bottom: 22px; text-align: center;
+    font-weight: 800; font-size: 15px; line-height: 1.2; letter-spacing: .2px;
+    text-shadow: 0 2px 6px #000c, 0 0 2px #000;
+  }
+  .cap b { color: #ffe14d; }
+  .label { margin-top: 10px; font-size: 13px; font-weight: 700; }
+  .desc { font-size: 11.5px; color: #8d9ab3; line-height: 1.35; margin-top: 3px; }
+  .tag {
+    display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: .6px;
+    padding: 3px 7px; border-radius: 999px; margin-bottom: 7px;
+  }
+  .top-txt {
+    position: absolute; top: 26px; left: 8px; right: 8px; text-align: center;
+    font-weight: 900; font-size: 21px; line-height: 1.05; letter-spacing: -.4px;
+    text-transform: uppercase;
+  }
+
+  /* ---------------- 1. MISTERIO ---------------- */
+  .mystery { background: radial-gradient(120% 90% at 30% 15%, #22303c 0%, #0b1116 55%, #05070a 100%); }
+  .mystery .board { position: absolute; inset: 18% -8% 34% 12%; transform: rotate(-4deg); opacity: .55; }
+  .mystery .photo {
+    position: absolute; width: 74px; height: 58px; background: linear-gradient(160deg, #6b7a84, #2a333a);
+    border: 3px solid #d9d4c6; box-shadow: 0 6px 14px #000a; filter: grayscale(.6) contrast(1.1);
+  }
+  .mystery .p1 { left: 6%;  top: 4%;  transform: rotate(-7deg); }
+  .mystery .p2 { right: 2%; top: 16%; transform: rotate(6deg); }
+  .mystery .p3 { left: 26%; top: 44%; transform: rotate(3deg); }
+  .mystery .str {
+    position: absolute; height: 2px; background: #d0343a; transform-origin: left center;
+    box-shadow: 0 0 6px #d0343a99;
+  }
+  .mystery .s1 { left: 26%; top: 28%; width: 46%; transform: rotate(18deg); }
+  .mystery .s2 { left: 30%; top: 32%; width: 40%; transform: rotate(-26deg); }
+  .mystery .lamp {
+    position: absolute; width: 190px; height: 190px; right: -30px; bottom: -10px;
+    background: radial-gradient(circle, #ffb96a33 0%, #ffb96a10 45%, transparent 70%);
+    filter: blur(2px);
+  }
+  .mystery .silh {
+    position: absolute; right: 34px; bottom: 34%; width: 62px; height: 120px;
+    background: linear-gradient(#0a0e12, #0a0e12 60%, transparent);
+    border-radius: 50% 50% 38% 38% / 62% 62% 30% 30%;
+    box-shadow: 0 0 40px #000;
+  }
+  .mystery .top-txt { color: #f4f7fb; }
+  .mystery .top-txt i {
+    font-style: normal; background: #ffe14d; color: #12161c; padding: 0 7px;
+    box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  }
+  .mystery .cap { color: #cfd8e6; font-weight: 600; font-size: 13px; }
+  .mystery .glow { position: absolute; inset: 0; background: radial-gradient(120% 80% at 50% 100%, transparent 40%, #000a 100%); }
+  .mystery .grain { position: absolute; inset: 0; opacity: .16; background-image: repeating-radial-gradient(circle at 30% 20%, #fff2 0 1px, transparent 1px 3px); }
+
+  /* ---------------- 2. HISTORIA PAPEL ---------------- */
+  .paper { background: #f1e4c8; }
+  .paper .layer { position: absolute; left: -10%; width: 120%; border-radius: 48% 52% 0 0 / 12% 22% 0 0; }
+  .paper .l1 { bottom: 0; height: 46%; background: #d9b681; box-shadow: 0 -6px 0 #00000010; }
+  .paper .l2 { bottom: 0; height: 38%; background: #c19a63; border-radius: 40% 60% 0 0 / 18% 26% 0 0; }
+  .paper .l3 { bottom: 0; height: 30%; background: #a97f49; border-radius: 55% 45% 0 0 / 26% 16% 0 0; }
+  .paper .sun {
+    position: absolute; top: 20%; left: 50%; transform: translateX(-50%);
+    width: 110px; height: 110px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #ffd88a, #e8a83e 65%, #c98432);
+    box-shadow: 0 12px 28px #b1792e55;
+  }
+  .paper .sea { position: absolute; inset: auto 0 42% 0; height: 2px; background: #8a6a3f66; }
+  .paper .ship {
+    position: absolute; bottom: 40%; left: 22%; width: 46px; height: 26px;
+    background: #6b4a2a; clip-path: polygon(0 100%, 14% 40%, 50% 0, 86% 40%, 100% 100%);
+    box-shadow: 0 6px 10px #0003;
+  }
+  .paper .ship::after {
+    content: ""; position: absolute; left: 50%; top: -26px; width: 44px; height: 30px;
+    background: #f7f0e0; clip-path: polygon(0 100%, 0 0, 100% 55%);
+    transform: translateX(-6%);
+  }
+  .paper .coin {
+    position: absolute; width: 22px; height: 22px; border-radius: 50%;
+    background: linear-gradient(145deg, #ffe08a, #c8902f);
+    box-shadow: inset 0 0 0 2px #a97a24, 0 5px 8px #0002;
+  }
+  .paper .c1 { right: 18%; bottom: 22%; } .paper .c2 { right: 27%; bottom: 17%; width: 16px; height: 16px; }
+  .paper .ribbon {
+    position: absolute; top: 30px; left: -6px; right: -6px; padding: 12px 12px 14px;
+    background: #274156; color: #f6ecd2; text-align: center; font-weight: 900;
+    font-size: 17px; line-height: 1.06; text-transform: uppercase; letter-spacing: -.2px;
+    transform: rotate(-2deg); box-shadow: 0 10px 22px #0005;
+  }
+  .paper .ribbon::before, .paper .ribbon::after {
+    content: ""; position: absolute; bottom: -9px; border: 5px solid transparent; border-top-color: #14222f;
+  }
+  .paper .ribbon::before { left: 0; border-left-color: #14222f; }
+  .paper .ribbon::after { right: 0; border-right-color: #14222f; }
+  .paper .cap { color: #f7ecd4; text-shadow: 0 2px 6px #0009; }
+
+  /* ---------------- 3. CIENCIA 3D ---------------- */
+  .sci { background: radial-gradient(120% 100% at 50% 40%, #0d1b33 0%, #060c18 60%, #03060d 100%); }
+  .sci .rings {
+    position: absolute; left: 50%; top: 56%; width: 190px; height: 190px; transform: translate(-50%, -50%);
+    border-radius: 50%; border: 1px solid #39e6ff33;
+    box-shadow: 0 0 40px #1fd7ff22, inset 0 0 40px #1fd7ff14;
+  }
+  .sci .rings::before, .sci .rings::after {
+    content: ""; position: absolute; inset: 18px; border-radius: 50%; border: 1px solid #39e6ff22;
+  }
+  .sci .rings::after { inset: 40px; border-color: #39e6ff1a; }
+  .sci .body {
+    position: absolute; left: 50%; top: 56%; width: 86px; height: 128px; transform: translate(-50%, -50%);
+    border-radius: 46% 46% 34% 34% / 36% 36% 56% 56%;
+    background:
+      radial-gradient(circle at 50% 62%, #ff7a3d 0 12%, #ff7a3d44 13% 24%, transparent 25%),
+      linear-gradient(180deg, #6fd8ff55, #2b7fd455 45%, #1a3f7a33 100%);
+    box-shadow: inset 0 0 22px #9fe9ff88, 0 0 34px #2ec4ff44;
+    backdrop-filter: blur(1px);
+  }
+  .sci .body::before {
+    content: ""; position: absolute; inset: 10px; border-radius: inherit;
+    background: linear-gradient(90deg, transparent 48%, #cfefff99 49% 51%, transparent 52%);
+    opacity: .5;
+  }
+  .sci .dot { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #9fe9ff; box-shadow: 0 0 6px #9fe9ff; }
+  .sci .d1 { left: 18%; top: 38%; } .sci .d2 { right: 16%; top: 30%; } .sci .d3 { left: 12%; bottom: 26%; }
+  .sci .d4 { right: 22%; bottom: 18%; } .sci .d5 { left: 46%; top: 18%; }
+  .sci .top-txt { color: #eaf6ff; text-shadow: 0 0 18px #47c8ff88, 0 3px 8px #000a; }
+  .sci .sub { position: absolute; top: 86px; left: 10px; right: 10px; text-align: center;
+    font-size: 12px; font-weight: 800; letter-spacing: .8px; color: #ff9a52; }
+  .sci .cap { color: #dbe9ff; }
+
+  /* ---------------- 4. DINERO ---------------- */
+  .money { background: radial-gradient(80% 60% at 50% 0%, #2a2417 0%, #100e0a 55%, #050505 100%); }
+  .money .beam {
+    position: absolute; top: -10%; left: 50%; width: 230px; height: 78%; transform: translateX(-50%);
+    background: linear-gradient(180deg, #ffd97733 0%, #ffd9770d 55%, transparent 100%);
+    clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  }
+  .money .desk {
+    position: absolute; left: -10%; right: -10%; bottom: 0; height: 33%;
+    background: linear-gradient(180deg, #1b1712, #0a0908 55%, #000);
+    box-shadow: inset 0 12px 24px #0008;
+  }
+  .money .stack { position: absolute; bottom: 12%; width: 74px; height: 26px; border-radius: 4px;
+    background: repeating-linear-gradient(0deg, #3f6b4a 0 3px, #4d7d58 3px 5px);
+    box-shadow: 0 8px 16px #000a, inset 0 0 0 1px #ffffff14;
+  }
+  .money .st1 { left: 16%; transform: rotate(-6deg); }
+  .money .st2 { right: 16%; bottom: 10%; transform: rotate(7deg); height: 34px; }
+  .money .pig {
+    position: absolute; left: 50%; bottom: 22%; width: 92px; height: 74px;
+    transform: translateX(-50%); border-radius: 50% 50% 42% 42% / 55% 55% 45% 45%;
+    background: radial-gradient(circle at 38% 28%, #ffe08a, #d9a331 55%, #a5731a 100%);
+    box-shadow: inset -6px -8px 14px #0003, 0 12px 22px #0009;
+  }
+  .money .pig::before {
+    content: ""; position: absolute; left: 50%; top: 34%; width: 44px; height: 34px;
+    transform: translateX(-50%) rotate(45deg);
+    background: linear-gradient(90deg, #0000 46%, #3a2a09 47% 53%, #0000 54%),
+                linear-gradient(0deg, #0000 46%, #3a2a09 47% 53%, #0000 54%),
+                linear-gradient(135deg, #0000 42%, #e8b84b 43%);
+    clip-path: polygon(0 0, 100% 100%, 0 100%);
+  }
+  .money .gold-txt { color: #f2f6ff; }
+  .money .gold-txt i { font-style: normal; color: #ffd15c; }
+  .money .rule { position: absolute; top: 62px; left: 18%; right: 18%; height: 4px; background: #e0372f; box-shadow: 0 0 14px #e0372f66; }
+  .money .cap { color: #e7dcc4; font-weight: 600; font-size: 13px; }
+
+  .foot { margin-top: 24px; font-size: 12px; color: #75819a; max-width: 1050px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <h1>Ejemplos de formato <span>· cómo se vería cada canal (mockup 9:16)</span></h1>
+
+  <div class="grid">
+    <div class="item">
+      <div class="phone mystery">
+        <div class="grain"></div>
+        <div class="board">
+          <div class="photo p1"></div><div class="photo p2"></div><div class="photo p3"></div>
+          <div class="str s1"></div><div class="str s2"></div>
+        </div>
+        <div class="lamp"></div>
+        <div class="silh"></div>
+        <div class="glow"></div>
+        <div class="top-txt">llamó a las<br><i>3 AM</i></div>
+        <div class="cap">y nadie contestó</div>
+      </div>
+      <div class="label"><span class="tag" style="background:#1d2b36;color:#8fd0ff">MISTERIO</span><br>Night File</div>
+      <div class="desc">Caso real contado en 40 s, voz grave, imágenes oscuras y giro al final. El que más rápido pega en canales nuevos.</div>
+    </div>
+
+    <div class="item">
+      <div class="phone paper">
+        <div class="sun"></div>
+        <div class="sea"></div>
+        <div class="ship"></div>
+        <div class="layer l1"></div>
+        <div class="layer l2"></div>
+        <div class="layer l3"></div>
+        <div class="coin c1"></div><div class="coin c2"></div>
+        <div class="ribbon">El imperio que<br>desapareció</div>
+        <div class="cap">en 24 horas</div>
+      </div>
+      <div class="label"><span class="tag" style="background:#3a2f19;color:#f0cf90">HISTORIA</span><br>Paper cut</div>
+      <div class="desc">Recortes de papel animados con mapas y sombras. Es el estilo de Paper Billions: 4 videos y 5M de views en 8 días.</div>
+    </div>
+
+    <div class="item">
+      <div class="phone sci">
+        <div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div><div class="dot d4"></div><div class="dot d5"></div>
+        <div class="rings"></div>
+        <div class="body"></div>
+        <div class="top-txt">¿qué pasaría si…?</div>
+        <div class="sub">DEJAS DE DORMIR 7 DÍAS</div>
+        <div class="cap">tu cuerpo empieza a fallar el día 3</div>
+      </div>
+      <div class="label"><span class="tag" style="background:#10263f;color:#7fdcff">CIENCIA</span><br>Deep Dive 3D</div>
+      <div class="desc">Explicador con cuerpo/cosmos en 3D y luz cinematográfica. Fácil de escribir y muy compartible.</div>
+    </div>
+
+    <div class="item">
+      <div class="phone money">
+        <div class="beam"></div>
+        <div class="desk"></div>
+        <div class="stack st1"></div><div class="stack st2"></div>
+        <div class="pig"></div>
+        <div class="top-txt gold-txt">quebró con<br><i>3 millones</i></div>
+        <div class="rule"></div>
+        <div class="cap">y nadie lo vio venir</div>
+      </div>
+      <div class="label"><span class="tag" style="background:#332b17;color:#ffd15c">DINERO</span><br>Docu-finanzas</div>
+      <div class="desc">Casos de ricos y quiebras con números. Mejor RPM y audiencia mayor, ideal para monetizar rápido.</div>
+    </div>
+  </div>
+
+  <p class="foot">
+    Esto es el <b>look</b>: encuadre 9:16, texto grande arriba, subtítulo quemado abajo y una imagen fuerte de fondo.
+    En el video real la imagen se mueve (zoom lento), entra la voz y el texto va apareciendo palabra por palabra.
+  </p>
+</body>
+</html>

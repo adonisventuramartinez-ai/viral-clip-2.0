@@ -21,13 +21,15 @@ def access_token():
     return r.json()["access_token"]
 
 
-def publish(data, title, description, tags=None, thumb=None):
+def publish(data, title, description, tags=None, thumb=None, synthetic=False):
     """data = bytes del mp4. thumb = bytes del JPG elegido en Hacerlo viral (opcional). Devuelve el id del video."""
     tok = access_token()
     meta = {"snippet": {"title": (title or "Clip")[:100], "description": (description or "")[:4900],
                         "tags": [t.lstrip("#") for t in (tags or [])][:10], "categoryId": "24"},
             "status": {"privacyStatus": config.YT_PRIVACY if config.YT_PRIVACY in ("public", "unlisted", "private") else "public",
                        "selfDeclaredMadeForKids": False}}
+    if synthetic:   # YouTube pide declarar el contenido alterado o sintético (containsSyntheticMedia)
+        meta["status"]["containsSyntheticMedia"] = True
     h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json; charset=UTF-8",
          "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(len(data))}
     init = requests.post(UPLOAD_URL, params={"uploadType": "resumable", "part": "snippet,status"}, headers=h, json=meta, timeout=60)

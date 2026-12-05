@@ -290,7 +290,7 @@ def process_text_to_video(job):
     """Encola -> 4 escenas -> 60 s -> Storage + tabla clips."""
     if (job.get("payload") or {}).get("story_video"):
         fmt = str((job.get("payload") or {}).get("format") or "").lower()
-        if fmt == "cine":
+        if fmt in ("cine", "pixar"):
             import cine_ia
             return cine_ia.process(job)
         import storyvideo
@@ -341,7 +341,7 @@ def process_text_to_video(job):
         m = {
             "title": prompt[:100] or "Video generado con IA",
             "score": 75,
-            "reason": "Video vertical generado con IA a partir de un prompt, con subtítulos y marca propia.",
+            "reason": "IA · Video vertical generado con IA a partir de un prompt, con subtítulos y marca propia.",
             "abs_start": 0.0,
             "abs_end": _probe_duration(final) or total,
             "description": f"{prompt}\n\nEstilo: {style}" + (" · música de fondo" if music else ""),

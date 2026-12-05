@@ -7,6 +7,8 @@
 import json
 import re
 
+import config
+
 import who
 
 # Límites prácticos de cada red (los reales son más amplios; esto es lo que rinde mejor)
@@ -166,6 +168,11 @@ def short_phrase(clip):
     return phrase
 
 
+def is_ai_made(clip):
+    """True si el clip lo creó la IA desde cero (Crear con IA / Cine IA): sus `reason` empiezan por "IA ·"."""
+    return str((clip or {}).get("reason") or "").startswith("IA ·")
+
+
 def caption_for(clip, net="reels"):
     """Frase corta + hashtags de marca y del tema. Nunca mete el título del clip."""
     clip = clip if isinstance(clip, dict) else {}
@@ -174,4 +181,5 @@ def caption_for(clip, net="reels"):
     own = [t for t in list(p.get("hashtags") or []) + list(clip.get("hashtags") or [])
            if str(t).lower().lstrip("#") not in BANNED_TAGS]
     tags = _tags(BRAND_TAGS + own, 6)
-    return "\n".join(x for x in [short_phrase(clip), " ".join(tags)] if x).strip()
+    label = config.AI_DISCLOSURE_TEXT if is_ai_made(clip) and config.AI_DISCLOSURE else ""
+    return "\n".join(x for x in [short_phrase(clip), label, " ".join(tags)] if x).strip()
