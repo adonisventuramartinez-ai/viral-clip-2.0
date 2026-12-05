@@ -1,3 +1,5 @@
+// [LEGADO] Cookie "cf_auth" = SHA-256 fijo de la contraseña: no vence y equivale a la contraseña misma.
+// Solo se acepta si ALLOW_LEGACY_AUTH_COOKIE=1. El acceso "solo con clave" ahora usa cf_key (firmada, con vencimiento).
 // Token de sesión = SHA-256 de la contraseña (Web Crypto, funciona en middleware y en rutas /api).
 export async function authToken(password: string): Promise<string> {
   const data = new TextEncoder().encode("clipforge:" + password);
@@ -52,3 +54,21 @@ export async function verifySession(token: string | undefined | null, secret: st
   if (Number(exp) * 1000 < nowMs) return null;
   return sameText(sig, await hmacHex(secret, `${username}|${exp}`)) ? username : null;
 }
+
+
+// ---------------------------------------------------------------------------------------------------------
+// Acceso "solo con la clave de la app": cookie cf_key firmada con vencimiento (30 días), con otra clave de firma
+// que las sesiones de cuenta. Nunca contiene la contraseña ni nada derivable de ella.
+export const KEY_USER = "acceso";
+const keySecret = (secret: string) => secret + ":llave";
+
+export function signAccessKey(secret: string, days = SESSION_DAYS, nowMs = Date.now()): Promise<string> {
+  return signSession(KEY_USER, keySecret(secret), days, nowMs);
+}
+
+export async function verifyAccessKey(token: string | undefined | null, secret: string, nowMs = Date.now()): Promise<boolean> {
+  return (await verifySession(token, keySecret(secret), nowMs)) === KEY_USER;
+}
+
+/** ¿Se aceptan todavía las cookies viejas cf_auth? Por defecto no. */
+export const legacyAuthAllowed = () => (process.env.ALLOW_LEGACY_AUTH_COOKIE || "").trim() === "1";

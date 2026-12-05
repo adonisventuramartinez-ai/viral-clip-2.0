@@ -75,10 +75,9 @@ class SB:
         return Q(self, name)
 
 
-fake = types.ModuleType("supabase")
+import supa_stub  # noqa: E402
 holder = {}
-fake.create_client = lambda *a, **k: holder.setdefault("sb", SB())
-sys.modules["supabase"] = fake
+supa_stub.install(lambda *a, **k: holder.setdefault("sb", SB()))
 config.SUPABASE_URL, config.SUPABASE_KEY = "http://x", "k"
 import db  # noqa: E402
 

@@ -64,7 +64,7 @@ async function liberarReserva(postId: string, pageId: string) {
 // La web busca el token fresco de la página en su Supabase, firma el clip y publica el Reel.
 export async function POST(req: NextRequest) {
   const raw = await req.text();
-  if (!autorizadoWorker(raw, req.headers.get("x-autopiloto"))) {
+  if (!autorizadoWorker(raw, req.headers.get("x-autopiloto"), req.headers.get("x-autopiloto-ts"))) {
     return NextResponse.json({ ok: false, error: "No autorizado (falta AUTOPILOT_SECRET en Vercel)" }, { status: 401 });
   }
   let b: any = {};

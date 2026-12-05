@@ -7,6 +7,8 @@ import os
 import tempfile
 from pathlib import Path
 
+import supa_stub
+supa_stub.install()
 import hyperframes as hf
 
 ok = 0

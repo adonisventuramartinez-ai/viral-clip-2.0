@@ -10,7 +10,7 @@ from pathlib import Path
 
 import config
 import llm
-import profiles
+import profiles  # noqa: F401
 
 PROMPT = """Eres editor de clips virales ({kind}). Te paso {n} fotogramas de UN clip candidato, en orden (principio, medio y final).
 Título propuesto: "{title}"

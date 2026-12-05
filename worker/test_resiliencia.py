@@ -15,7 +15,8 @@ def check(name, cond):
 
 
 # Sin red ni llaves reales: db solo necesita el cliente simulado para importar.
-sys.modules.setdefault("supabase", types.SimpleNamespace(create_client=lambda *a, **k: object()))
+import supa_stub  # noqa: E402
+supa_stub.install(lambda *a, **k: object())
 
 import db  # noqa: E402
 import live  # noqa: E402

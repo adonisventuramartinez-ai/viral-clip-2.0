@@ -341,6 +341,11 @@ def relearn(db, now=None):
 def tick(db=None):
     """Llamar desde el hilo de publicación. Lee números cada rato, guarda seguidores 1 vez al día y recalcula horas."""
     global _last, _last_learn, _last_followers
+    try:    # Parte 5: modo fábrica (apagado por defecto; no depende de STATS; tiene su propio ritmo)
+        import fabrica
+        fabrica.tick(db)
+    except Exception as e:  # noqa: BLE001
+        print(f"  Fábrica: {type(e).__name__}: {str(e)[:120]}", flush=True)
     if not config.STATS or time.time() - _last < 300:
         return 0
     _last = time.time()
@@ -361,4 +366,11 @@ def tick(db=None):
         learned = relearn(db)
         if learned:
             print("  Mi página: mejores horas aprendidas → " + " · ".join(f"{k}: {', '.join(v)}" for k, v in sorted(learned.items())), flush=True)
+    try:    # Parte 4: calibración del score y A/B de ganchos. Son extras: si algo falla, no frenan lo demás.
+        import calibrate
+        import hook_ab
+        calibrate.tick(db)
+        hook_ab.tick(db)
+    except Exception as e:  # noqa: BLE001
+        print(f"  Calibración/A-B: {type(e).__name__}: {str(e)[:120]}", flush=True)
     return n

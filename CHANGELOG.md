@@ -1,5 +1,10 @@
 # Novedades de ClipForge 2.0
 
+## Parte 4 — Calibración del score y A/B de ganchos
+- Pantalla **Calibración y A/B** (`/calibracion`): compara el score de la IA con vistas y reacciones reales y solo propone un ajuste si mejora de verdad (con prueba contra la suerte).
+- A/B de ganchos: el worker crea un retador con otro gancho, mide ambos y aprende qué ángulos ganan.
+- Requiere correr `0027_calibracion_ab.sql`. Detalles en `docs/cambios/CAMBIOS-REFACTOR-4-CALIBRACION.md`.
+
 ## Diciembre 2026 — editor de clips a otro nivel
 
 ### Vista previa real

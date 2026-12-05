@@ -32,7 +32,7 @@ import ai_video
 import publisher
 import autoqueue
 import poster
-import scheduler
+import scheduler  # noqa: F401  (se carga por sus efectos al importar)
 import packager
 import thumb
 import studio

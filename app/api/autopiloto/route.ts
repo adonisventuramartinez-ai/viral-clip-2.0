@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/db";
 import { autorizadoWorker, leerConfig, projects } from "@/lib/autopilot";
-import { authToken, sessionSecret, verifySession } from "@/lib/auth";
+import { authToken, legacyAuthAllowed, sessionSecret, verifyAccessKey, verifySession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -31,8 +31,9 @@ async function esUsuario(req: NextRequest): Promise<boolean> {
   const pw = (process.env.APP_PASSWORD || "").trim();
   if (!pw) return true; // desarrollo local, donde el middleware tampoco pide contraseña
   if ((await verifySession(req.cookies.get("cf_session")?.value, sessionSecret())) !== null) return true;
+  if (await verifyAccessKey(req.cookies.get("cf_key")?.value, sessionSecret())) return true;
   const cookie = req.cookies.get("cf_auth")?.value;
-  return !!cookie && cookie === (await authToken(pw));
+  return legacyAuthAllowed() && !!cookie && cookie === (await authToken(pw));
 }
 
 /** Lo que el worker ya dejó programado. Se lee de la tabla posts (no de posts_programados). */
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest) {
   }
 
   // El worker solo pide la config: no cambia nada aquí.
-  if (autorizadoWorker(raw, req.headers.get("x-autopiloto")) && b.worker === true) {
+  if (autorizadoWorker(raw, req.headers.get("x-autopiloto"), req.headers.get("x-autopiloto-ts")) && b.worker === true) {
     const cfg = await leerConfig();
     if (cfg.error) return NextResponse.json({ ok: false, error: cfg.error }, { status: 500 });
     return NextResponse.json({ ok: true, config: cfg.data });

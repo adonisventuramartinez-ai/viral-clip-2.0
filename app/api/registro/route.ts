@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { sessionSecret, signSession } from "@/lib/auth";
 import { hashPassword, sameSecret } from "@/lib/password";
-import { addFail, blockedFor, clientIp, tooMany } from "@/lib/rateLimit";
+import { addFail, blockedFor, permitido, clientIp, tooMany } from "@/lib/rateLimit";
 import { MAX_ACCOUNTS, cleanName, cleanUsername, validPassword } from "@/lib/profile";
 import { cookieOpts } from "@/lib/session";
 import { serverClient } from "@/lib/supabase";
@@ -14,6 +14,10 @@ export async function POST(req: Request) {
   const key = `reg:${clientIp(req)}`;
   const wait = blockedFor(key);
   if (wait) return NextResponse.json({ error: tooMany(wait) }, { status: 429, headers: { "Retry-After": String(wait) } });
+  // Capa compartida entre instancias (Postgres, migración 0021): tope de intentos totales por IP, acierten o fallen.
+  if (!(await permitido(`reg-total:${clientIp(req)}`, 10, 900))) {
+    return NextResponse.json({ error: tooMany(900) }, { status: 429, headers: { "Retry-After": "900" } });
+  }
 
   const b = await req.json().catch(() => ({}));
   const pw = process.env.APP_PASSWORD;

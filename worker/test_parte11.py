@@ -147,9 +147,8 @@ class FakeSB:
         return Q(self, name)
 
 
-fake_supabase = types.ModuleType("supabase")
-fake_supabase.create_client = lambda *a, **k: FakeSB({})
-sys.modules["supabase"] = fake_supabase
+import supa_stub  # noqa: E402
+supa_stub.install(lambda *a, **k: FakeSB({}))
 import db  # noqa: E402
 
 future = (datetime.now(timezone.utc) + timedelta(hours=5)).isoformat()

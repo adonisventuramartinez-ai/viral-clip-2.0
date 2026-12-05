@@ -157,7 +157,8 @@ check("trae sugerencias nuevas", fr["viral"]["titles"] and fr["viral"]["hashtags
 check("si no estaba aprobado, se recalcula el estado", "viral_status" in studio.reanalyze(clip(viral_status="review")))
 
 # ---- aprobación obligatoria (db real con Supabase simulado)
-sys.modules["supabase"] = types.SimpleNamespace(create_client=lambda *a, **k: object())   # sin red ni llaves reales
+import supa_stub  # noqa: E402
+supa_stub.install(lambda *a, **k: object())   # sin red ni llaves reales
 import db  # noqa: E402
 
 

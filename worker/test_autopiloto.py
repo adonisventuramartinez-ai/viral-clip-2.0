@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import sys
+import time
 import types
 import urllib.request
 
@@ -20,7 +21,8 @@ def check(name, cond):
     ok += 1
 
 
-sys.modules["supabase"] = types.SimpleNamespace(create_client=lambda *a, **k: object())   # sin red ni llaves reales
+import supa_stub  # noqa: E402
+supa_stub.install(lambda *a, **k: object())   # sin red ni llaves reales
 import db  # noqa: E402
 
 
@@ -94,8 +96,10 @@ def fake_urlopen(req, timeout=None):
     sent["url"] = req.full_url
     sent["body"] = json.loads(raw)
     sent["firma"] = req.get_header("X-autopiloto")
-    esperada = hmac.new(config.AUTOPILOT_SECRET.encode(), raw.encode(), hashlib.sha256).hexdigest()
-    check("firma HMAC con el secreto del piloto", sent["firma"] == esperada)
+    ts = req.get_header("X-autopiloto-ts")
+    check("la firma lleva marca de tiempo reciente", ts and abs(time.time() - int(ts)) < 30)
+    esperada = hmac.new(config.AUTOPILOT_SECRET.encode(), ts.encode() + b"." + raw.encode(), hashlib.sha256).hexdigest()
+    check("firma HMAC (ts.cuerpo) con el secreto del piloto", sent["firma"] == esperada)
     if req.full_url.endswith("/api/autopiloto/publicar"):
         return Resp({"ok": True, "id": "vid_1"})
     return Resp({"ok": True, "config": {"enabled": True, "page_ids": ["999"], "auto_approve": True, "max_per_run": 3}})

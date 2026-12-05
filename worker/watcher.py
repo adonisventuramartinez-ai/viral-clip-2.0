@@ -58,7 +58,7 @@ def tick(force=False) -> int:
         db.update_channel(ch["id"], last_checked=db.now(), last_status="en vivo" if found else "sin directo")
         if not found or found["id"] == ch.get("last_video_id"):
             continue      # no está en vivo, o es el mismo directo que ya se grabó / que paraste a mano
-        sid = db.create_live_source(ch, found)
+        db.create_live_source(ch, found)
         db.update_channel(ch["id"], last_video_id=found["id"], last_status="grabando")
         print(f"Canal '{ch.get('name') or ch['url']}' entró en vivo → grabo: {found['title']}", flush=True)
         started += 1

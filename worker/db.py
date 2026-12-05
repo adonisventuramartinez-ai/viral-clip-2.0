@@ -977,10 +977,11 @@ def autopilot_config(every=15):
     try:
         if config.WEB_URL and secret:
             body = _json.dumps({"worker": True}).encode("utf-8")
-            firma = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+            ts = str(int(_t.time()))
+            firma = hmac.new(secret.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
             req = _url.Request(
                 f"{config.WEB_URL}/api/autopiloto", data=body, method="POST",
-                headers={"Content-Type": "application/json", "X-Autopiloto": firma},
+                headers={"Content-Type": "application/json", "X-Autopiloto": firma, "X-Autopiloto-Ts": ts},
             )
             with _url.urlopen(req, timeout=12) as resp:
                 out = _json.loads(resp.read().decode("utf-8") or "{}")
@@ -1148,3 +1149,74 @@ def autopilot_pending(page_ids):
     except Exception:  # noqa: BLE001
         pass
     return out
+
+# ----------------------------------------------------------------------------- Parte 4: calibración y A/B de ganchos (migración 0027)
+def clips_for_calibration(days=90):
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    try:
+        return sb.table("clips").select("id,viral_score,start_sec,end_sec,title,narrated").gte("created_at", since).limit(5000).execute().data or []
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def stats_for_calibration(days=90):
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    try:
+        return (sb.table("post_stats").select("network,clip_id,published_at,views,likes,comments,shares,error")
+                .gte("published_at", since).not_.is_("clip_id", "null").limit(5000).execute().data or [])
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def save_calibration(report):
+    """Guarda el informe; el modelo solo se guarda (y se borra si ya no mejora) según `accepted`. No toca `aplicar`."""
+    try:
+        sb.table("calibracion").upsert({"id": 1, "informe": {k: v for k, v in report.items() if k != "model"},
+                                        "modelo": report.get("model") if report.get("accepted") else None,
+                                        "actualizado_en": now()}).execute()
+    except Exception:  # noqa: BLE001  (sin la migración 0027)
+        pass
+
+
+_cal = {"at": 0.0, "model": None}
+
+
+def calibration_model(every=300):
+    """Modelo a aplicar, o None (sin migración, sin modelo aceptado o con el interruptor apagado). Se recuerda 5 min."""
+    import time as _t
+    if _t.time() - _cal["at"] < every:
+        return _cal["model"]
+    model = None
+    try:
+        r = sb.table("calibracion").select("modelo,aplicar").eq("id", 1).limit(1).execute().data or []
+        if r and r[0].get("aplicar") and r[0].get("modelo"):
+            model = r[0]["modelo"]
+    except Exception:  # noqa: BLE001
+        pass
+    _cal["at"], _cal["model"] = _t.time(), model
+    return model
+
+
+def hook_experiments(estado="abierto", limit=200):
+    try:
+        return sb.table("hook_experimentos").select("*").eq("estado", estado).limit(limit).execute().data or []
+    except Exception:  # noqa: BLE001  (sin la migración 0027)
+        return []
+
+
+def update_experiment(exp_id, **fields):
+    try:
+        sb.table("hook_experimentos").update(fields).eq("id", exp_id).execute()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def enqueue_hook_variant(clip, hook, experiment_id):
+    """Pide un re-render del clip con otro gancho, guardado como clip NUEVO (el original no se toca)."""
+    payload = {"clip_id": clip["id"], "start": float(clip["start_sec"]), "end": float(clip["end_sec"]),
+               "hook": hook, "variant": True, "experiment_id": experiment_id}
+    sb.table("jobs").insert({"source_id": clip["source_id"], "type": "clip", "payload": payload, "priority": 0}).execute()
+
+
+def clip_words_text(clip):
+    return " ".join(str(w.get("w") or "") for w in (clip.get("captions") or []) if isinstance(w, dict) and w.get("w"))

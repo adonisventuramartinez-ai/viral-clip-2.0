@@ -20,11 +20,11 @@ Convierte podcasts y videos en clips verticales virales con subtítulos.
 - Parte 3 – web conectada a datos reales + contraseña: listo.
 - Parte 4 – modo En vivo (grabación + chat): listo.
 - Parte 5 – "Pasar a narrado" y "Crear resumen": listo.
-- Modo Transformar (Anti-Penalización): listo. Ver `TRANSFORMAR-CLIP.md`.
-- Crear con IA (`/crear-ia`): listo. Ver `CREAR-CON-IA.md`.
+- Modo Transformar (Anti-Penalización): listo. Ver `docs/guias/TRANSFORMAR-CLIP.md`.
+- Crear con IA (`/crear-ia`): listo. Ver `docs/guias/CREAR-CON-IA.md`.
 
-Si vienes de una instalación antigua, ejecuta `supabase/0017_transform.sql` y
-`supabase/0018_ia.sql` una vez cada uno (o solo `0018`, que también cubre lo anterior).
+Si vienes de una instalación antigua, ejecuta `supabase/legacy/0017_transform.sql` y
+`supabase/legacy/0018_ia.sql` una vez cada uno (o solo `0018`, que también cubre lo anterior).
 
 ## Complementos (gratis y sin GPU)
 - **Cine IA** (`worker/cine_ia.py` + `worker/agnes.py`): short cinematográfico con clips de video IA, voz, subtítulos y música.

@@ -13,7 +13,6 @@ No hay llaves en este archivo: credenciales y cookies salen de worker/.env (conf
 """
 import math
 import re
-import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 

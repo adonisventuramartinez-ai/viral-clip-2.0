@@ -207,7 +207,7 @@ def screen_events(video: Path, step=1.0, max_minutes=240):
     """Revisa 1 fotograma por segundo (pequeño, barato) y devuelve {segundo: tipo}. Vacío si falla.
     WASTED y BUSTED duran ~3-5 s: se exige verlos en 2 fotogramas seguidos para no confundir una sombra con la pantalla."""
     try:
-        import cv2
+        import cv2  # noqa: F401  (solo comprueba que esté instalado)
         import numpy as np
     except ImportError:
         return {}

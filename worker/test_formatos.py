@@ -12,14 +12,8 @@ ROOT = Path(os.environ.get("CLIPFORGE_ROOT", Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "worker"))
 
-try:  # en local no hace falta instalar supabase: el cliente se sustituye por un fake
-    import supabase  # noqa: F401
-    if not hasattr(supabase, "create_client"):
-        raise ImportError
-except ImportError:
-    _sb = types.ModuleType("supabase")
-    _sb.create_client = lambda *a, **k: None
-    sys.modules["supabase"] = _sb
+import supa_stub  # noqa: E402
+supa_stub.install(lambda *a, **k: None)   # el cliente real se sustituye siempre por un fake
 
 import db  # noqa: E402
 import formats  # noqa: E402

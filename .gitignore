@@ -16,3 +16,7 @@ worker/logs/
 *.pem
 cookies*.txt
 viral-clips-1/
+.vscode/
+*.log
+__pycache__/
+worker/logs/

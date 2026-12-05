@@ -198,7 +198,7 @@ La VM tiene **4 GB**: demucs y moondream se activan solo en una máquina con má
 - **Sistema:** `settings`, `app_switches`, `worker_status`, `notificaciones`, `rate_limit`,
   `accounts`, `usuarios_autorizados`, `cron_latido`, `best_hours`.
 
-Migraciones SQL en `supabase/` (`PEGAR-AHORA.sql` es el paquete que se pega en el
+Migraciones SQL en `supabase/` (`legacy/PEGAR-AHORA.sql` es el paquete que se pega en el
 **SQL Editor del dashboard**; no se corren por CLI).
 
 ---

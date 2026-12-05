@@ -73,6 +73,17 @@ def process_rerender(job):
         db.upload_clip(path, out)
         in_clip = [{"w": w["w"], "start": w["start"] + offset - start, "end": w["end"] + offset - start}
                    for w in words if start <= w["start"] + offset <= end]
+        if p.get("variant"):
+            # A/B de ganchos (Parte 4): el resultado es un clip NUEVO; el original no se toca.
+            m = {"title": clip.get("title") or "", "abs_start": start, "abs_end": end, "score": clip.get("viral_score") or 0,
+                 "reason": clip.get("reason") or "", "description": clip.get("description"), "hashtags": clip.get("hashtags")}
+            new_id = db.save_clip(clip["source_id"], clip.get("user_id"), m, path, out.stat().st_size, in_clip)
+            if p.get("experiment_id"):
+                db.update_experiment(p["experiment_id"], clip_b=new_id) if new_id else db.update_experiment(
+                    p["experiment_id"], estado="error", error="No se pudo guardar el clip B")
+            db.finish_job(job["id"], ok=True)
+            print(f"  Re-render A/B listo: clip B {new_id}", flush=True)
+            return
         old = clip.get("storage_path")
         db.update_clip(cid, start_sec=start, end_sec=end, storage_path=path, size_bytes=out.stat().st_size, captions=in_clip)
         if old and old != path:

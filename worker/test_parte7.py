@@ -33,7 +33,7 @@ check("combine 0-100", 0 <= viral.combine(100, 100, 100, 30) <= 100 and viral.co
 
 # ---- veredicto (mínimo 80, ready = 90)
 check("ready", viral.verdict(90) == "ready")
-check("review", viral.verdict(80) == "review")
+check("review", viral.verdict(config.VIRAL_MIN_SCORE + 5) == "review")
 check("rejected", viral.verdict(40) == "rejected")
 check("riesgo fuerza review aunque el puntaje sea alto", viral.verdict(95, ["estafador"]) == "review")
 
@@ -65,6 +65,7 @@ check("nunca devuelve el pasado", all(t > now for t in viral.next_slots(now, n=5
 import llm
 orig = llm.ask
 AI = '{"titles":[{"t":"Nadie lo vio venir en vivo","angle":"curiosidad"},{"t":"¿Quién tiene la razón aquí?","angle":"pregunta"},{"t":"x","angle":"mal"}],"thumb_texts":["SE ARMÓ","NADIE LO VIO","LOCURA"],"hashtags":["#drama","#alofoke","#reality"],"risks":[]}'
+config.VIRAL_AUTO_TITLE = False   # el test fija la opción; en producción el valor por defecto es "activado"
 llm.ask = lambda prompt, check=None: check(AI)
 m = {"title": "Clip aburrido número 5", "hook": "mira", "score": 85, "hashtags": ["#base"], "start": 0, "end": 30}
 v = viral.run(m, "¿Tú sabes lo que acaba de pasar aquí en vivo? nadie lo esperaba", {"show": "La Casa de Alofoke 3"})
@@ -105,6 +106,7 @@ class FakeDB:
     def update_clip(self, cid, **f):
         self.updated[cid] = f
 
+config.VIRAL_AUTO_TITLE = False   # el test fija la opción; en producción el valor por defecto es "activado"
 llm.ask = lambda prompt, check=None: check(AI)
 viral._last = 0
 fd = FakeDB()

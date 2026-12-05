@@ -165,6 +165,19 @@ def _same_story(m, c, segments):
     return True
 
 
+def _calibrate(cands):
+    """Parte 4: si ya hay un modelo aceptado Y lo encendiste en /calibracion, ajusta el score con lo aprendido de tus resultados reales.
+    Sin modelo, sin migración o ante cualquier fallo no cambia nada."""
+    try:
+        import calibrate
+        import db
+        model = db.calibration_model()
+        if model:
+            calibrate.adjust_moments(cands, model)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def select_moments(candidates, n_clips):
     """Quita solapes y se queda con los mejores. Devuelve (elegidos, descartados)."""
     ranked = sorted(candidates, key=lambda m: m["score"], reverse=True)
@@ -310,6 +323,7 @@ def find_moments(segments, n_clips, secs, words=None, profile=None, game=None, v
     rerank(cands, segments, n_clips, prof)
     if video is not None:
         vision.verify(cands, video, prof, lambda m, lim=None: _text_of(m, segments, lim))
+    _calibrate(cands)
     dropped = []
     if prof.get("dedupe") and config.DEDUPE:
         ranked = sorted(cands, key=lambda m: m["score"], reverse=True)

@@ -24,11 +24,27 @@ function secretoCompartido(): string {
   return limpiarEnv(process.env.AUTOPILOT_SECRET || process.env.R2_SECRET_ACCESS_KEY || "");
 }
 
-export function autorizadoWorker(rawBody: string, header: string | null): boolean {
+export const VENTANA_FIRMA_SEG = 300;
+
+/**
+ * Firma del worker. Esquema nuevo: HMAC-SHA256 de `${ts}.${cuerpo}` + cabecera X-Autopiloto-Ts (segundos).
+ * Solo vale ±5 min, así una petición capturada no se puede repetir después.
+ * Esquema antiguo (sin marca de tiempo): se acepta mientras AUTOPILOT_ALLOW_LEGACY no sea "0".
+ * Cuando web y worker estén actualizados, pon AUTOPILOT_ALLOW_LEGACY=0 en Vercel.
+ */
+export function autorizadoWorker(rawBody: string, header: string | null, ts: string | null = null, ahoraMs = Date.now()): boolean {
   const secreto = secretoCompartido();
   const firma = (header || "").trim();
   if (!secreto || !/^[a-f0-9]{64}$/i.test(firma)) return false;
-  const esperada = crypto.createHmac("sha256", secreto).update(rawBody).digest("hex");
+  let mensaje = rawBody;
+  if (ts) {
+    if (!/^\d{10}$/.test(ts.trim())) return false;
+    if (Math.abs(ahoraMs / 1000 - Number(ts)) > VENTANA_FIRMA_SEG) return false;
+    mensaje = `${ts.trim()}.${rawBody}`;
+  } else if ((process.env.AUTOPILOT_ALLOW_LEGACY || "").trim() === "0") {
+    return false;
+  }
+  const esperada = crypto.createHmac("sha256", secreto).update(mensaje).digest("hex");
   return crypto.timingSafeEqual(Buffer.from(esperada, "hex"), Buffer.from(firma, "hex"));
 }
 

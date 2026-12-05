@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { authToken, sessionSecret, signSession } from "@/lib/auth";
+import { sessionSecret, signAccessKey, signSession } from "@/lib/auth";
 import { checkPassword, sameSecret } from "@/lib/password";
-import { addFail, blockedFor, clearFails, clientIp, tooMany } from "@/lib/rateLimit";
+import { addFail, blockedFor, permitido, clearFails, clientIp, tooMany } from "@/lib/rateLimit";
 import { cleanUsername } from "@/lib/profile";
 import { cookieOpts } from "@/lib/session";
 import { serverClient } from "@/lib/supabase";
@@ -16,6 +16,10 @@ export async function POST(req: Request) {
   const key = `login:${clientIp(req)}`;
   const wait = blockedFor(key);
   if (wait) return NextResponse.json({ error: tooMany(wait) }, { status: 429, headers: { "Retry-After": String(wait) } });
+  // Capa compartida entre instancias (Postgres, migración 0021): tope de intentos totales por IP, acierten o fallen.
+  if (!(await permitido(`login-total:${clientIp(req)}`, 30, 900))) {
+    return NextResponse.json({ error: tooMany(900) }, { status: 429, headers: { "Retry-After": "900" } });
+  }
 
   const b = await req.json().catch(() => ({}));
   const password = typeof b.password === "string" ? b.password : "";
@@ -50,6 +54,6 @@ export async function POST(req: Request) {
   }
   clearFails(key);
   const res = NextResponse.json({ ok: true });
-  res.cookies.set("cf_auth", await authToken(pw), cookieOpts(30));
+  res.cookies.set("cf_key", await signAccessKey(sessionSecret()), cookieOpts(30));
   return res;
 }

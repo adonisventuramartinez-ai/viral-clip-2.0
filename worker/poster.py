@@ -64,10 +64,11 @@ def publish_to_page(page_id, post, clip):
     secret = config.AUTOPILOT_SECRET
     if not secret:
         raise RuntimeError("Falta AUTOPILOT_SECRET en worker/.env (o R2_SECRET_ACCESS_KEY como reserva)")
-    firma = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    ts = str(int(time.time()))
+    firma = hmac.new(secret.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
     req = urllib.request.Request(
         f"{config.WEB_URL}/api/autopiloto/publicar", data=body, method="POST",
-        headers={"Content-Type": "application/json", "X-Autopiloto": firma},
+        headers={"Content-Type": "application/json", "X-Autopiloto": firma, "X-Autopiloto-Ts": ts},
     )
     try:
         with urllib.request.urlopen(req, timeout=180) as resp:

@@ -15,7 +15,8 @@ def check(name, cond):
     ok += 1
 
 
-sys.modules["supabase"] = types.SimpleNamespace(create_client=lambda *a, **k: object())   # sin red ni llaves reales
+import supa_stub  # noqa: E402
+supa_stub.install(lambda *a, **k: object())   # sin red ni llaves reales
 import db  # noqa: E402
 
 

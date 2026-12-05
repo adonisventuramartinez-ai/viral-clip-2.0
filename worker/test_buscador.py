@@ -1,6 +1,8 @@
 """Buscador TikTok/Reels: lógica pura y encolado, sin red."""
 import time
 
+import supa_stub
+supa_stub.install()
 import config
 import search
 

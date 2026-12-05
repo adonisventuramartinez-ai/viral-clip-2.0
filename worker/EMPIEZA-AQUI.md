@@ -4,7 +4,7 @@ Todo el código ya está listo. Solo faltan estas 3 cosas, que van en tus cuenta
 
 ## 1) Supabase (1 minuto)
 Supabase → tu proyecto → **SQL Editor → New query** → pega TODO el contenido de
-`supabase/setup_completo.sql` → **Run**.
+`supabase/legacy/setup_completo.sql` → **Run**.
 (Se puede ejecutar varias veces sin problema, aunque ya hayas corrido los otros.)
 
 ## 2) Vercel (1 minuto)
@@ -21,7 +21,7 @@ Luego **Deployments → ⋯ → Redeploy**.
 
 ### Para dejarlo siempre activo (recomendado)
 Después de la primera vez, usa **INICIAR-SIEMPRE.bat** en vez de INICIAR-WORKER.bat: queda en segundo plano y se levanta solo.
-Marca también "Start Docker Desktop when you sign in" en Docker Desktop. Más detalles en `CAMBIOS-PARTE-11.md`.
+Marca también "Start Docker Desktop when you sign in" en Docker Desktop. Más detalles en `docs/cambios/CAMBIOS-PARTE-11.md`.
 
 ## Probar
 Entra a tu página de Vercel → contraseña → **Crear clips** → pega un link de YouTube con un tramo corto

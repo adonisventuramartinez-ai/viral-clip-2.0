@@ -10,7 +10,6 @@ import subprocess
 import unicodedata
 from pathlib import Path
 
-import config
 
 # Muletillas puras. NO se incluyen palabras con significado ("este", "o sea", "ah", "oh", "uh-huh") para no cambiar lo que dice la persona.
 FILLERS = {"eh", "ehh", "ehhh", "em", "emm", "emmm", "mm", "mmm", "mmmm", "hmm", "hm", "ee", "eee", "aam", "am", "umm", "um", "uh"}

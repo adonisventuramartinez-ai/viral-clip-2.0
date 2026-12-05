@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { authToken, sessionSecret, verifySession } from "@/lib/auth";
+import { authToken, legacyAuthAllowed, sessionSecret, verifyAccessKey, verifySession } from "@/lib/auth";
 
 // Protege toda la app con una contraseña (variable APP_PASSWORD).
 // Importante: las rutas /api usan la service role key, así que NO deben quedar abiertas al público.
@@ -40,8 +40,13 @@ export async function middleware(req: NextRequest) {
   // Sesión de cuenta (usuario + contraseña) o, como antes, solo la clave de acceso.
   if (await verifySession(req.cookies.get("cf_session")?.value, sessionSecret())) return NextResponse.next();
 
-  const cookie = req.cookies.get("cf_auth")?.value;
-  if (cookie && cookie === (await authToken(pw))) return NextResponse.next();
+  if (await verifyAccessKey(req.cookies.get("cf_key")?.value, sessionSecret())) return NextResponse.next();
+
+  // Cookie vieja (hash fijo de la contraseña): solo si lo activas a propósito con ALLOW_LEGACY_AUTH_COOKIE=1.
+  if (legacyAuthAllowed()) {
+    const cookie = req.cookies.get("cf_auth")?.value;
+    if (cookie && cookie === (await authToken(pw))) return NextResponse.next();
+  }
 
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const url = req.nextUrl.clone();

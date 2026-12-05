@@ -1,5 +1,5 @@
-// L├¡mite de intentos por IP y por tipo (login, registro). En memoria del servidor: frena la fuerza bruta casual
-// (en Vercel hay varias instancias, as├¡ que no es un muro perfecto; para algo m├ís fuerte usa Vercel Firewall / Upstash).
+// Límite de intentos por IP y por tipo (login, registro). En memoria del servidor: frena la fuerza bruta casual
+// (en Vercel hay varias instancias, así que no es un muro perfecto; para algo más fuerte usa Vercel Firewall / Upstash).
 const MAX_FAILS = Number(process.env.LOGIN_MAX_FAILS || 5);
 const WINDOW_MS = Number(process.env.LOGIN_WINDOW_MIN || 15) * 60 * 1000;
 const fails = new Map<string, { n: number; first: number }>();
@@ -19,7 +19,7 @@ function prune(now: number) {
   for (const [k, f] of fails) if (now - f.first > WINDOW_MS) fails.delete(k);
 }
 
-/** Si ya se pas├│ del l├¡mite devuelve los segundos que faltan; si no, 0. */
+/** Si ya se pasó del límite devuelve los segundos que faltan; si no, 0. */
 export function blockedFor(key: string, now = Date.now()): number {
   prune(now);
   const rec = fails.get(key);

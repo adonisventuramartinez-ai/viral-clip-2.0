@@ -45,3 +45,11 @@ VARIAR_TEXTO=on
 
 # ---------- ENTORNO ----------
 NODE_ENV=production
+
+# --- Seguridad (Parte 3) ---
+# Firma del worker con marca de tiempo (anti-repetición). Cuando web y worker estén actualizados, pon 0:
+AUTOPILOT_ALLOW_LEGACY=
+# Aceptar la cookie vieja cf_auth (hash fijo de la contraseña). Déjalo vacío; ponlo en 1 solo de forma temporal:
+ALLOW_LEGACY_AUTH_COOKIE=
+# Clave con la que se firman las sesiones (si no existe se usa APP_PASSWORD). Cambiarla cierra TODAS las sesiones:
+SESSION_SECRET=

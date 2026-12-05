@@ -8,7 +8,6 @@ Límites: separa voces que SUENAN distinto (hombre/mujer, graves/agudas). Dos vo
 que habla encima de otra no se separa (hay una etiqueta por frase). Si algo falla, devuelve sin tocar nada.
 """
 import subprocess
-from pathlib import Path
 
 import config
 

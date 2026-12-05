@@ -14,7 +14,6 @@ Los dos últimos pesan mucho (torch + modelos). En la VM de 4 GB van apagados
 por defecto: se prenden con LIVE_DEMUCS=1 y QA_MOONDREAM=1.
 """
 import os
-import shutil
 import subprocess
 import sys
 import wave

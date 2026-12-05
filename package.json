@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "next lint",
+    "test:unit": "vitest run",
+    "test": "node --experimental-strip-types tests/test_parte14.mjs && node --experimental-strip-types tests/test_captions.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
@@ -23,6 +26,9 @@
     "@types/node": "^20.14.0",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
-    "typescript": "^5.5.0"
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^14.2.35",
+    "typescript": "^5.5.0",
+    "vitest": "^2.1.9"
   }
 }
