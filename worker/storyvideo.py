@@ -188,13 +188,14 @@ def _es_lines(text, max_chars):
 _PLAN_PROMPT = """Eres guionista de shorts virales en español (estilo documental, voz en off).
 Escribe un guion de {seconds} segundos sobre este tema: {tema}
 
-Formato: {fmt_label} — {hint}
+Formato: {fmt_label} - {hint}
+{series_line}
 
 Estructura obligatoria de las {n} escenas:
 1. GANCHO: la primera frase tiene que detener el scroll (dato imposible, pregunta o contradicción).
 2. CONTEXTO: quién, dónde y cuándo, en una frase.
-3-{n2}. DESARROLLO: los hechos, uno por escena, con un detalle concreto (número, nombre, fecha).
-{n}. GIRO + CIERRE: revelación final y una frase que provoque comentar o compartir.
+3-{n2}. DESARROLLO: los hechos, uno por escena, con un detalle concreto (número, nombre, fecha). Cada escena debe terminar dejando curiosidad por la siguiente.
+{n}. GIRO + CIERRE: revelación final y una frase que provoque comentar o compartir. {cta_line}
 
 Reglas:
 - Español neutro, frases cortas, cero relleno.
@@ -205,9 +206,9 @@ Reglas:
 - No pongas el nombre del canal ni frases de relleno tipo "suscríbete".
 
 Devuelve SOLO este JSON, sin explicación:
-{{"title": "titular de 6 a 10 palabras", "scenes": [{{"texto": "…", "key": "…", "narra": "…"}}], "hashtags": ["#tema", "#tema2", "#tema3"]}}"""
+{{"title": "titular de 6 a 10 palabras", "scenes": [{{"texto": "...", "key": "...", "narra": "..."}}], "hashtags": ["#tema", "#tema2", "#tema3"]}}"""
 
-
+DEFAULT_CTA = "Sigue para la próxima parte."
 def _parse_plan(text):
     m = re.search(r"\{.*\}", str(text), re.S)
     if not m:
@@ -278,22 +279,57 @@ def plan_from_script(script):
     return {"title": first, "scenes": scenes[:MAX_SCENES], "hashtags": []}
 
 
-def make_plan(tema, script, fmt, seconds):
+def make_plan(tema, script, fmt, seconds, series=None):
     """Devuelve {title, scenes, hashtags}. Usa el guion escrito o le pide uno a la IA."""
     script = (script or "").strip()
+    series = series or {}
+    episode = max(1, int(series.get("episode") or 1))
+    total_episodes = max(1, int(series.get("total_episodes") or series.get("episodes") or 1))
+    serie_name = " ".join(str(series.get("name") or "").split())[:80]
+    cta = " ".join(str(series.get("cta") or DEFAULT_CTA).split())[:140]
+    series_line = ""
+    if serie_name or total_episodes > 1 or episode > 1:
+        series_line = f"Serie: {serie_name or tema}. Episodio {episode} de {total_episodes}. Mantén continuidad y deja gancho para el siguiente episodio."
+    cta_line = f"Incluye un CTA corto al final: \"{cta}\""
     if script:
         print("  Guion: usando el que escribiste a mano", flush=True)
-        return plan_from_script(script)
-    import llm
-    n = max(5, min(MAX_SCENES, round(seconds / 6)))   # cada escena dura ~6 s de voz; así el video llega a la duración pedida
-    prompt = _PLAN_PROMPT.format(seconds=seconds, tema=tema, fmt_label=FORMATS[fmt]["label"],
-                                 hint=FORMATS[fmt]["hint"], n=n, n2=n - 1)
-    print("  Guion: pidiéndole la historia a la IA…", flush=True)
-    try:
-        plan = llm.ask(prompt, check=_parse_plan)
-    except Exception as e:  # noqa: BLE001
-        raise RuntimeError("La IA no pudo escribir el guion ahora. Pega un guion a mano y vuelve a intentar.") from e
-    print(f"  Guion: {len(plan['scenes'])} escenas · {plan['title'][:60]}", flush=True)
+        plan = plan_from_script(script)
+    else:
+        import llm
+        n = max(5, min(MAX_SCENES, round(seconds / 6)))   # cada escena dura ~6 s de voz; así el video llega a la duración pedida
+        prompt = _PLAN_PROMPT.format(seconds=seconds, tema=tema, fmt_label=FORMATS[fmt]["label"],
+                                     hint=FORMATS[fmt]["hint"], n=n, n2=n - 1,
+                                     series_line=series_line, cta_line=cta_line)
+        print("  Guion: pidiéndole la historia a la IA...", flush=True)
+        try:
+            plan = llm.ask(prompt, check=_parse_plan)
+        except Exception as e:  # noqa: BLE001
+            raise RuntimeError("La IA no pudo escribir el guion ahora. Pega un guion a mano y vuelve a intentar.") from e
+        print(f"  Guion: {len(plan['scenes'])} escenas - {plan['title'][:60]}", flush=True)
+
+    # Metadata de serie/CTA
+    plan["episode"] = episode
+    plan["total_episodes"] = total_episodes
+    plan["series_name"] = serie_name
+    plan["cta"] = cta
+    if episode > 1 or total_episodes > 1:
+        plan["title"] = (f"{serie_name or plan.get('title') or tema} - Parte {episode}/{total_episodes}").strip()[:100]
+    # Asegura CTA al final en videos de serie/monetización
+    scenes = plan.get("scenes") or []
+    if scenes and cta:
+        last_narra = str(scenes[-1].get("narra") or "").lower()
+        cta_low = cta.lower()
+        if cta_low[:18] not in last_narra:
+            if episode < total_episodes:
+                extra = f" {cta} Parte {episode + 1} muy pronto."
+            else:
+                extra = f" {cta}"
+            scenes[-1]["narra"] = (str(scenes[-1].get("narra") or "").strip() + extra).strip()[:420]
+            if not scenes[-1].get("texto"):
+                scenes[-1]["texto"] = "PARTE SIGUIENTE" if episode < total_episodes else "SIGUEME"
+            if not scenes[-1].get("key"):
+                scenes[-1]["key"] = "SIGUIENTE" if episode < total_episodes else "SIGUEME"
+        plan["scenes"] = scenes
     return plan
 
 
@@ -712,6 +748,12 @@ def process(job):
     seconds = max(25, min(90, int(p.get("seconds") or 65)))
     tema = " ".join(str(p.get("tema") or p.get("prompt") or src.get("title") or "").split())[:300]
     script = str(p.get("guion") or p.get("script") or "").strip()[:4000]
+    series = {
+        "name": " ".join(str(p.get("series") or p.get("serie") or "").split())[:80],
+        "episode": max(1, int(p.get("episode") or p.get("parte") or 1)),
+        "total_episodes": max(1, int(p.get("total_episodes") or p.get("episodes") or p.get("capitulos") or 1)),
+        "cta": " ".join(str(p.get("cta") or DEFAULT_CTA).split())[:140],
+    }
     if not tema and not script:
         raise RuntimeError("Falta el tema: escribe de qué va el short.")
 
@@ -731,7 +773,7 @@ def process(job):
 
         st.begin("guion")
         db.set_source(sid, status="analyzing", error=None)
-        plan = make_plan(tema, script, fmt, seconds)
+        plan = make_plan(tema, script, fmt, seconds, series=series)
         scenes = plan["scenes"]
         title = plan.get("title") or tema or "Short"
         print(f"  Short {FORMATS[fmt]['label']}: {len(scenes)} escenas · voz {voice}", flush=True)
@@ -746,8 +788,18 @@ def process(job):
         path = f"{sid}/{cid}.mp4"
         db.upload_clip(path, final)
         narra = " ".join(sc["narra"] for sc in scenes)
-        desc = narra[:1200]
-        tags = plan.get("hashtags") or FORMATS[fmt]["hashtags"]
+        desc = narra[:1100]
+        cta = (plan.get("cta") or DEFAULT_CTA).strip()
+        ep = int(plan.get("episode") or 1)
+        total_ep = int(plan.get("total_episodes") or 1)
+        series_name = (plan.get("series_name") or "").strip()
+        tags = list(plan.get("hashtags") or FORMATS[fmt]["hashtags"])
+        if total_ep > 1 or ep > 1:
+            tags = (tags + ["#serie", f"#parte{ep}"])[:8]
+        if cta:
+            desc += f"\n\n{cta}"
+        if series_name or total_ep > 1:
+            desc += f"\n\nSerie: {series_name or title} (Parte {ep}/{total_ep})"
         desc += "\n\n" + " ".join(tags)
         m = {
             "title": title[:100],

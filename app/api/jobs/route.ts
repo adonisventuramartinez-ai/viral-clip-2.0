@@ -111,6 +111,10 @@ export async function POST(req: Request) {
   const storyGuion = kind === "story_video" ? String(get("guion") ?? "").trim().slice(0, 4000) : "";
   const storyVoice = ["hombre", "mujer"].includes(String(get("voice") ?? "")) ? String(get("voice")) : "hombre";
   const storySeconds = Math.min(90, Math.max(25, Number(get("seconds")) || 65));
+  const storySeries = kind === "story_video" ? String(get("serie") ?? get("series") ?? "").trim().slice(0, 80) : "";
+  const storyEpisode = Math.min(99, Math.max(1, Number(get("episode") ?? get("parte") ?? 1) || 1));
+  const storyEpisodes = Math.min(99, Math.max(1, Number(get("total_episodes") ?? get("episodes") ?? get("capitulos") ?? 1) || 1));
+  const storyCta = kind === "story_video" ? String(get("cta") ?? "").trim().slice(0, 140) : "";
 
   const num = (v: unknown, d: number, lo: number, hi: number) => {
     const n = Number(v);
@@ -141,6 +145,7 @@ export async function POST(req: Request) {
   if (kind === "text_to_video") Object.assign(options, { prompt: promptIA, style: styleIA, music: musicIA });
   if (kind === "story_video") Object.assign(options, {
     story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds,
+    series: storySeries, episode: storyEpisode, total_episodes: storyEpisodes, cta: storyCta,
   });
   Object.assign(safe, options);
 
@@ -217,7 +222,7 @@ export async function POST(req: Request) {
     : kind === "transform" ? "transform"
     : kind === "live" ? "record" : "download";
   const payload = kind === "story_video"
-    ? { story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds }
+    ? { story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds, series: storySeries, episode: storyEpisode, total_episodes: storyEpisodes, cta: storyCta }
     : kind === "text_to_video"
     ? { prompt: promptIA, style: styleIA, music: musicIA, text_to_video: true, clips: 4, clip_seconds: 15, total_seconds: 60, brand_template: safeTpl }
     : kind === "transform" ? { ...safe, transform: true, upload_path: storedPath, title }

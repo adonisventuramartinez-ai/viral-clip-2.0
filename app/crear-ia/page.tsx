@@ -112,6 +112,10 @@ export default function CrearIA() {
   const [guion, setGuion] = useState("");
   const [voice, setVoice] = useState("hombre");
   const [seconds, setSeconds] = useState(65);
+  const [serie, setSerie] = useState("");
+  const [episode, setEpisode] = useState(1);
+  const [totalEpisodes, setTotalEpisodes] = useState(1);
+  const [cta, setCta] = useState("Sigue para la próxima parte");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -132,7 +136,7 @@ export default function CrearIA() {
       const res = await fetch("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "story_video", tema, guion, format: fmt, voice, seconds }),
+        body: JSON.stringify({ kind: "story_video", tema, guion, format: fmt, voice, seconds, serie, episode, total_episodes: totalEpisodes, cta }),
       });
       const data = await res.json().catch(() => ({}));
       if (data.demo) { setMsg({ ok: true, text: data.message }); setBusy(false); return; }
@@ -238,6 +242,28 @@ export default function CrearIA() {
           {guion.length}/4000 · Si pegas un guion, se usa tal cual y se parte en escenas.
         </small>
 
+        <div style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 14, marginTop: 18 }}>
+          <b style={{ display: "block", marginBottom: 10 }}>Serie / Monetización (opcional)</b>
+          <label htmlFor="serie">Nombre de la serie</label>
+          <input id="serie" value={serie} onChange={(e) => setSerie(e.target.value)} placeholder="Ej. Secretos 3D" maxLength={80} />
+          <div className="row" style={{ gridTemplateColumns: "1fr 1fr 1fr", marginTop: 12 }}>
+            <div>
+              <label htmlFor="episode">Episodio</label>
+              <input id="episode" type="number" min={1} max={99} value={episode} onChange={(e) => setEpisode(Number(e.target.value) || 1)} />
+            </div>
+            <div>
+              <label htmlFor="totalEpisodes">Total episodios</label>
+              <input id="totalEpisodes" type="number" min={1} max={99} value={totalEpisodes} onChange={(e) => setTotalEpisodes(Number(e.target.value) || 1)} />
+            </div>
+            <div>
+              <label htmlFor="cta">CTA</label>
+              <input id="cta" value={cta} onChange={(e) => setCta(e.target.value)} placeholder="Sigue para la próxima parte" maxLength={140} />
+            </div>
+          </div>
+          <small style={{ display: "block", color: "var(--muted)", marginTop: 8 }}>
+            Si pones episodio/serie, el título sale como “Parte X/Y” y el cierre incluye tu CTA.
+          </small>
+        </div>
         <div className="row" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 18 }}>
           <div>
             <label htmlFor="voice">Voz</label>
