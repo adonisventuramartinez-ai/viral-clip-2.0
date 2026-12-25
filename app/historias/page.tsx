@@ -11,6 +11,7 @@ const PASOS: Record<string, { pct: number; texto: string }> = {
 };
 
 export default function Historias() {
+  const [modo, setModo] = useState<"historia_animada" | "explicativo">("historia_animada");
   const [tema, setTema] = useState("");
   const [guion, setGuion] = useState("");
   const [voice, setVoice] = useState("hombre");
@@ -43,8 +44,8 @@ export default function Historias() {
   }, [sourceId, terminado]);
 
   async function crear(demo: boolean) {
-    if (!demo && tema.trim().length < 4 && guion.trim().length < 20) {
-      setError("Escribe el tema (o pega un guion) para crear con IA.");
+    if (!demo && tema.trim().length < 4 && (modo === "explicativo" || guion.trim().length < 20)) {
+      setError(modo === "explicativo" ? "Escribe el tema del video explicativo." : "Escribe el tema (o pega un guion) para crear con IA.");
       return;
     }
     setBusy(true); setError(""); setSourceId(null); setEstado("queued"); setDetalle("");
@@ -52,7 +53,7 @@ export default function Historias() {
       const res = await fetch("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "historia_animada", tema, guion, voice, seconds, cta, demo }),
+        body: JSON.stringify({ kind: modo, tema, guion, voice, seconds, cta, demo, steps: 4 }),
       });
       const data = await res.json().catch(() => ({}));
       if (data.demo) setError(data.message);
@@ -68,15 +69,21 @@ export default function Historias() {
 
   return (
     <>
-      <h1>Historias animadas</h1>
+      <h1>Historias y videos explicativos</h1>
       <p className="sub">
-        Un protagonista, escenas animadas, voz, subtítulos grandes y tu llamada a la acción al final. Vertical 1080×1920.
+        Crea historias animadas o videos explicativos virales (gancho + pasos + CTA) con voz y subt?tulos. Vertical 1080x1920.
       </p>
 
       <form className="card" style={{ maxWidth: 720 }} onSubmit={(e) => { e.preventDefault(); crear(false); }}>
+        <label>Modo</label>
+        <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+          <button type="button" className={modo === "historia_animada" ? "btn btn-primary" : "btn"} onClick={() => setModo("historia_animada")}>Historia animada</button>
+          <button type="button" className={modo === "explicativo" ? "btn btn-primary" : "btn"} onClick={() => setModo("explicativo")}>Explicativo (pasos)</button>
+        </div>
+        <p className="hint" style={{ marginTop: -8, marginBottom: 12 }}>{modo === "explicativo" ? "Hook + pasos numerados + CTA. Ideal para reels tipo '4 pasos para...'." : "Historia con escenas, emoci?n, objetos y CTA final."}</p>
         <label htmlFor="tema">Tema</label>
         <input id="tema" value={tema} maxLength={300} onChange={(e) => setTema(e.target.value)}
-          placeholder="Ej. Le ofrecieron vivir para siempre a cambio de un trato…" />
+          placeholder={modo === "explicativo" ? "Ej. 4 pasos para crear tu primer short viral" : "Ej. Le ofrecieron vivir para siempre a cambio de un trato..."} />
 
         <label htmlFor="guion" style={{ marginTop: 16 }}>Guion propio (opcional)</label>
         <textarea id="guion" rows={4} value={guion} maxLength={6000} onChange={(e) => setGuion(e.target.value)}
