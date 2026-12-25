@@ -36,14 +36,20 @@ export async function POST(req: Request) {
   const file = fileVal && typeof fileVal !== "string" && typeof (fileVal as File).arrayBuffer === "function"
     ? (fileVal as File) : null;
 
-  if (!["vod_url", "live", "transform", "text_to_video", "story_video", "historia_animada", "analyze"].includes(kind)) {
+  if (!["vod_url", "live", "transform", "text_to_video", "story_video", "historia_animada", "explicativo", "analyze"].includes(kind)) {
     return NextResponse.json({ error: "Tipo de trabajo no válido" }, { status: 400 });
   }
 
   const flag = (v: unknown) => v === true || v === 1 || v === "1" || v === "true";
 
   // --- Validación de la entrada -------------------------------------------------
-  if (kind === "historia_animada") {
+  if (kind === "explicativo") {
+    const tema = String(get("tema") ?? "").trim();
+    if (!flag(get("demo")) && tema.length < 4) {
+      return NextResponse.json({ error: "Escribe el tema del video explicativo o usa la demo." }, { status: 400 });
+    }
+    if (tema.length > 300) return NextResponse.json({ error: "El tema es muy largo (maximo 300 caracteres)." }, { status: 400 });
+  } else if (kind === "historia_animada") {
     const tema = String(get("tema") ?? "").trim();
     const guion = String(get("guion") ?? "").trim();
     if (!flag(get("demo")) && tema.length < 4 && guion.length < 20) {
@@ -169,6 +175,7 @@ export async function POST(req: Request) {
     series: storySeries, episode: storyEpisode, total_episodes: storyEpisodes, cta: storyCta,
   });
   if (anim) Object.assign(options, anim);
+  if (expl) Object.assign(options, expl);
   Object.assign(safe, options);
 
   const db = serverClient();
@@ -215,7 +222,7 @@ export async function POST(req: Request) {
   }
 
   const row: Record<string, unknown> = {
-    kind: kind === "analyze" ? "vod_url" : (kind === "story_video" || kind === "historia_animada") ? "text_to_video" : kind,
+    kind: kind === "analyze" ? "vod_url" : (kind === "story_video" || kind === "historia_animada" || kind === "explicativo") ? "text_to_video" : kind,
     url: finalUrl.trim() || null,
     range_from,
     range_to,
@@ -231,6 +238,8 @@ export async function POST(req: Request) {
     row.title = promptIA.slice(0, 100);
   } else if (kind === "historia_animada") {
     row.title = (anim?.tema || "Historia animada").slice(0, 100);
+  } else if (kind === "explicativo") {
+    row.title = (expl?.tema || "Video explicativo").slice(0, 100);
   } else if (kind === "story_video") {
     row.title = (storyTema || storyGuion).slice(0, 100);
   }
@@ -242,10 +251,10 @@ export async function POST(req: Request) {
 
   const jobType: "download" | "record" | "transform" | "text_to_video" | "analyze" =
     kind === "analyze" ? "analyze"
-    : kind === "text_to_video" || kind === "story_video" || kind === "historia_animada" ? "text_to_video"
+    : kind === "text_to_video" || kind === "story_video" || kind === "historia_animada" || kind === "explicativo" ? "text_to_video"
     : kind === "transform" ? "transform"
     : kind === "live" ? "record" : "download";
-  const payload = anim
+  const payload = expl ? expl : anim
     ? anim
     : kind === "story_video"
     ? { story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds, series: storySeries, episode: storyEpisode, total_episodes: storyEpisodes, cta: storyCta }

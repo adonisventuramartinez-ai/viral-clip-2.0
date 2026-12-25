@@ -20,3 +20,7 @@ viral-clips-1/
 *.log
 __pycache__/
 worker/logs/
+
+# External tool repos (local reference/integration)
+tools-external/
+
