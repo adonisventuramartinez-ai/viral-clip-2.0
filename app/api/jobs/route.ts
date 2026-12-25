@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   const file = fileVal && typeof fileVal !== "string" && typeof (fileVal as File).arrayBuffer === "function"
     ? (fileVal as File) : null;
 
-  if (!["vod_url", "live", "transform", "text_to_video", "story_video", "analyze"].includes(kind)) {
+  if (!["vod_url", "live", "transform", "text_to_video", "story_video", "historia_animada", "analyze"].includes(kind)) {
     return NextResponse.json({ error: "Tipo de trabajo no válido" }, { status: 400 });
   }
 
@@ -193,7 +193,7 @@ export async function POST(req: Request) {
   }
 
   const row: Record<string, unknown> = {
-    kind: kind === "analyze" ? "vod_url" : kind === "story_video" ? "text_to_video" : kind,
+    kind: kind === "analyze" ? "vod_url" : (kind === "story_video" || kind === "historia_animada") ? "text_to_video" : kind,
     url: finalUrl.trim() || null,
     range_from,
     range_to,
@@ -207,6 +207,8 @@ export async function POST(req: Request) {
     row.title = title || null;
   } else if (kind === "text_to_video") {
     row.title = promptIA.slice(0, 100);
+  } else if (kind === "historia_animada") {
+    row.title = (storyTema || "Historia animada").slice(0, 100);
   } else if (kind === "story_video") {
     row.title = (storyTema || storyGuion).slice(0, 100);
   }
@@ -218,10 +220,12 @@ export async function POST(req: Request) {
 
   const jobType: "download" | "record" | "transform" | "text_to_video" | "analyze" =
     kind === "analyze" ? "analyze"
-    : kind === "text_to_video" || kind === "story_video" ? "text_to_video"
+    : kind === "text_to_video" || kind === "story_video" || kind === "historia_animada" ? "text_to_video"
     : kind === "transform" ? "transform"
     : kind === "live" ? "record" : "download";
-  const payload = kind === "story_video"
+  const payload = kind === "historia_animada"
+    ? { historia_animada: true, tema: storyTema, voice: storyVoice, seconds: Math.min(60, Math.max(15, storySeconds)), demo: Boolean(get("demo")) }
+    : kind === "story_video"
     ? { story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds, series: storySeries, episode: storyEpisode, total_episodes: storyEpisodes, cta: storyCta }
     : kind === "text_to_video"
     ? { prompt: promptIA, style: styleIA, music: musicIA, text_to_video: true, clips: 4, clip_seconds: 15, total_seconds: 60, brand_template: safeTpl }
