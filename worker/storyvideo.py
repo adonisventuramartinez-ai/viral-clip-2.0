@@ -104,15 +104,15 @@ FORMATS = {
     },
     "3d": {
         "label": "3D",
-        "kicker": "EN 3D",
-        "hint": "explicación visual de un objeto, invento, lugar o fenómeno, contada con escenas 3D en movimiento",
+        "kicker": "HISTORIA EN 3D",
+        "hint": "historia viral en 3D con gancho impactante, misterio/tensión, giro final y CTA. Escenas 3D en movimiento que representan el tema",
         "bg": ((26, 18, 44), (3, 2, 7)),
         "text": (240, 243, 255),
         "key": (172, 126, 255),
         "accent": (172, 126, 255),
         "accent_bg": False,
         "kicker_color": (178, 160, 222),
-        "hashtags": ["#3d", "#datoscuriosos", "#explicacion"],
+        "hashtags": ["#3d", "#historia", "#misterio", "#viral"],
     },
 }
 
