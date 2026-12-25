@@ -132,6 +132,15 @@ export async function POST(req: Request) {
   const storyEpisodes = Math.min(99, Math.max(1, Number(get("total_episodes") ?? get("episodes") ?? get("capitulos") ?? 1) || 1));
   const storyCta = kind === "story_video" ? String(get("cta") ?? "").trim().slice(0, 140) : "";
 
+  // Explicativo animado: hook + pasos + CTA.
+  const expl = kind === "explicativo" ? {
+    explicativo: true,
+    tema: String(get("tema") ?? "").trim().slice(0, 300),
+    voice: storyVoice,
+    steps: Math.min(5, Math.max(3, Number(get("steps")) || 4)),
+    demo: flag(get("demo")),
+  } : null;
+
   // Historias animadas: tiene sus propios límites (15-60 s).
   const anim = kind === "historia_animada" ? {
     historia_animada: true,
