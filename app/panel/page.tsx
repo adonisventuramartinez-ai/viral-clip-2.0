@@ -128,6 +128,21 @@ export default function PanelPage() {
             <CopyButton text={() => window.location.origin} label="Copiar enlace del panel" />
           </div>
         </div>
+
+        <div className="card">
+          <b>Uso y costos</b>
+          <p style={{ color: "var(--muted)", fontSize: 13, marginTop: 6 }}>
+            Revisa si R2 está activo (clips sin egress de Supabase) y un resumen simple de uso.
+          </p>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            <a href="/api/uso" className="btn sm ghost" target="_blank" rel="noreferrer">Ver uso/costos (API)</a>
+            <a href="/api/doctor" className="btn sm ghost" target="_blank" rel="noreferrer">Ver doctor</a>
+            <Link href="/salud" className="btn sm ghost">Salud</Link>
+          </div>
+          <p style={{ color: "var(--muted2)", fontSize: 12, marginTop: 10 }}>
+            Tip: en producción confirma que <code>STORAGE_DRIVER=r2</code> y las claves R2 estén en Vercel y en el worker.
+          </p>
+        </div>
       </div>
 
       <h2 style={{ marginTop: 26 }}>Últimos clips</h2>

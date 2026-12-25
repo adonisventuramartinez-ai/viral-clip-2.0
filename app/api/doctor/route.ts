@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverClient } from "@/lib/supabase";
+import { checkR2Connection, clipsStorageStatus } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -35,9 +36,32 @@ export async function GET() {
     detalle: tipoAnon,
   });
 
-  for (const driver of ["STORAGE_DRIVER"]) {
-    const v = (process.env[driver] || "").trim();
-    checks.push({ nombre: driver, ok: Boolean(v), nivel: v ? "ok" : "warn", detalle: v || "sin definir (se usa supabase)" });
+  const storage = clipsStorageStatus();
+  checks.push({
+    nombre: "STORAGE_DRIVER",
+    ok: storage.driver === "r2",
+    nivel: storage.driver === "r2" ? "ok" : "warn",
+    detalle: storage.driver === "r2"
+      ? `r2 (bucket ${storage.bucket}, region ${storage.region})`
+      : `${storage.driver} (se usa supabase; R2 no está activo)`,
+  });
+  for (const [name, ok] of [
+    ["R2_ENDPOINT/R2_ACCOUNT_ID", storage.endpointSet],
+    ["R2_ACCESS_KEY_ID", storage.accessKeySet],
+    ["R2_SECRET_ACCESS_KEY", storage.secretSet],
+  ] as const) {
+    if (storage.driver === "r2" || ok) {
+      checks.push({ nombre: name, ok, nivel: ok ? "ok" : storage.driver === "r2" ? "error" : "warn", detalle: ok ? "definida" : "falta" });
+    }
+  }
+  if (storage.driver === "r2") {
+    const r2 = await checkR2Connection();
+    checks.push({
+      nombre: "R2 clips",
+      ok: r2.ok,
+      nivel: r2.ok ? "ok" : "error",
+      detalle: r2.ok ? "conectado y bucket accesible" : (r2.error || "no se pudo conectar"),
+    });
   }
 
   const db = serverClient();
