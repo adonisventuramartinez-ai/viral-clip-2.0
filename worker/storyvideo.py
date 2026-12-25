@@ -788,19 +788,28 @@ def process(job):
         path = f"{sid}/{cid}.mp4"
         db.upload_clip(path, final)
         narra = " ".join(sc["narra"] for sc in scenes)
-        desc = narra[:1100]
+        narra = " ".join(sc["narra"] for sc in scenes)
         cta = (plan.get("cta") or DEFAULT_CTA).strip()
         ep = int(plan.get("episode") or 1)
         total_ep = int(plan.get("total_episodes") or 1)
         series_name = (plan.get("series_name") or "").strip()
         tags = list(plan.get("hashtags") or FORMATS[fmt]["hashtags"])
         if total_ep > 1 or ep > 1:
-            tags = (tags + ["#serie", f"#parte{ep}"])[:8]
-        if cta:
-            desc += f"\n\n{cta}"
+            tags = (tags + ["#serie", f"#parte{ep}", "#historia3d"])[:10]
+        # Kit de publicación (simple, automático)
+        hook = (scenes[0].get("texto") if scenes else title) or title
+        titles = [
+            title[:100],
+            (f"{hook.title()} | Parte {ep}/{total_ep}" if total_ep > 1 else f"{hook.title()}")[:100],
+            (f"¿{title.rstrip('?')}?"[:100])
+        ]
+        # dedupe titles
+        seen=set(); titles=[t for t in titles if not (t.lower() in seen or seen.add(t.lower()))]
+        desc = f"{title}\n\n{narra[:900]}\n\nCTA: {cta}\n"
         if series_name or total_ep > 1:
-            desc += f"\n\nSerie: {series_name or title} (Parte {ep}/{total_ep})"
-        desc += "\n\n" + " ".join(tags)
+            desc += f"Serie: {series_name or title} (Parte {ep}/{total_ep})\n"
+        desc += "\nTítulos sugeridos:\n- " + "\n- ".join(titles[:3])
+        desc += "\n\n" + " ".join(tags[:10])
         m = {
             "title": title[:100],
             "score": 82,
