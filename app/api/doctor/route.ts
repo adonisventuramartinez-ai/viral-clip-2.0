@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverClient } from "@/lib/supabase";
-import { checkR2Connection, clipsStorageStatus } from "@/lib/storage";
+import { probeR2, storageStatus } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -36,7 +36,7 @@ export async function GET() {
     detalle: tipoAnon,
   });
 
-  const storage = clipsStorageStatus();
+  const storage = storageStatus();
   checks.push({
     nombre: "STORAGE_DRIVER",
     ok: storage.driver === "r2",
@@ -55,7 +55,7 @@ export async function GET() {
     }
   }
   if (storage.driver === "r2") {
-    const r2 = await checkR2Connection();
+    const r2 = await probeR2();
     checks.push({
       nombre: "R2 clips",
       ok: r2.ok,

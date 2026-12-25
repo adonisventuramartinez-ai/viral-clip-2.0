@@ -1,6 +1,6 @@
 ﻿import { NextResponse } from "next/server";
 import { serverClient } from "@/lib/supabase";
-import { clipsStorageStatus } from "@/lib/storage";
+import { storageStatus } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -11,7 +11,7 @@ function mb(bytes: number) {
 
 export async function GET() {
   const db = serverClient();
-  const storage = clipsStorageStatus();
+  const storage = storageStatus();
   const now = Date.now();
   const since24h = new Date(now - 24 * 60 * 60 * 1000).toISOString();
   const since7d = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
