@@ -1,5 +1,13 @@
 # Novedades de ClipForge 2.0
 
+## Historias animadas
+
+- Nueva página `/historias`: tema, voz, duración (15–60 s), llamada a la acción, demo o guion con IA y progreso.
+- Worker: protagonista propio con 5 emociones, 6 fondos, 8 objetos, cámara y partículas, subtítulos por palabra y cierre.
+- Retención y publicación: gancho en pantalla, planos cada 2 s, destellos, barra de progreso, sonido generado, y descripción y hashtags con el video.
+- Guion JSON validado; assets reemplazables en `worker/assets/historias/`. Prueba: `worker/test_historia.py`.
+- Arreglado: el tema no llegaba al worker y «Reintentar» encolaba los videos con IA como descarga.
+
 ## Diciembre 2026 — video con IA más fuerte
 - Nuevo formato **Animación 3D** (estilo película 3D): personaje fijo en todas las escenas, misma semilla, color y cámara propios.
 - Los shorts con IA ahora alcanzan la duración pedida (hasta 90 s; por defecto 65 s, sobre el mínimo de 1 min de TikTok).

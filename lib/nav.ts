@@ -5,6 +5,7 @@ export const NAV: NavItem[] = [
   // Crear
   { href: "/crear", label: "Proyecto", group: "Crear", d: "M4 5h16v14H4zM4 9h16M9 5v14" },
   { href: "/crear-ia", label: "Crear con IA", group: "Crear", d: "M5 19l10-10M15 5l1-3 1 3 3 1-3 1-1 3-1-3-3-1zM4 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" },
+  { href: "/historias", label: "Historias animadas", group: "Crear", d: "M5 3h14v18H5zM9 9h.01M15 9h.01M9 14c2 2 4 2 6 0" },
   { href: "/analizar", label: "Analizar video", group: "Crear", d: "M4 5h16v14H4zM10 9l5 3-5 3z" },
   { href: "/viral", label: "Hacerlo viral", group: "Crear", d: "M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" },
   { href: "/bandeja", label: "Bandeja de aprobación", group: "Crear", d: "M3 13h5l1 3h6l1-3h5M5 13l2-8h10l2 8v6H5z" },

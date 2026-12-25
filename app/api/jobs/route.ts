@@ -40,8 +40,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Tipo de trabajo no válido" }, { status: 400 });
   }
 
+  const flag = (v: unknown) => v === true || v === 1 || v === "1" || v === "true";
+
   // --- Validación de la entrada -------------------------------------------------
-  if (kind === "story_video") {
+  if (kind === "historia_animada") {
+    const tema = String(get("tema") ?? "").trim();
+    const guion = String(get("guion") ?? "").trim();
+    if (!flag(get("demo")) && tema.length < 4 && guion.length < 20) {
+      return NextResponse.json({ error: "Escribe de qué va la historia, pega un guion o usa la demo." }, { status: 400 });
+    }
+    if (tema.length > 300) return NextResponse.json({ error: "El tema es muy largo (máximo 300 caracteres)." }, { status: 400 });
+    if (guion.length > 6000) return NextResponse.json({ error: "El guion es muy largo (máximo 6000 caracteres)." }, { status: 400 });
+  } else if (kind === "story_video") {
     const temaRaw = get("tema");
     const tema = typeof temaRaw === "string" ? temaRaw.trim() : "";
     const guionRaw = get("guion");
@@ -116,6 +126,17 @@ export async function POST(req: Request) {
   const storyEpisodes = Math.min(99, Math.max(1, Number(get("total_episodes") ?? get("episodes") ?? get("capitulos") ?? 1) || 1));
   const storyCta = kind === "story_video" ? String(get("cta") ?? "").trim().slice(0, 140) : "";
 
+  // Historias animadas: tiene sus propios límites (15-60 s).
+  const anim = kind === "historia_animada" ? {
+    historia_animada: true,
+    tema: String(get("tema") ?? "").trim().slice(0, 300),
+    guion: String(get("guion") ?? "").trim().slice(0, 6000),
+    voice: storyVoice,
+    seconds: Math.min(60, Math.max(15, Number(get("seconds")) || 30)),
+    cta: String(get("cta") ?? "").trim().slice(0, 90),
+    demo: flag(get("demo")),
+  } : null;
+
   const num = (v: unknown, d: number, lo: number, hi: number) => {
     const n = Number(v);
     return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d;
@@ -147,6 +168,7 @@ export async function POST(req: Request) {
     story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds,
     series: storySeries, episode: storyEpisode, total_episodes: storyEpisodes, cta: storyCta,
   });
+  if (anim) Object.assign(options, anim);
   Object.assign(safe, options);
 
   const db = serverClient();
@@ -208,7 +230,7 @@ export async function POST(req: Request) {
   } else if (kind === "text_to_video") {
     row.title = promptIA.slice(0, 100);
   } else if (kind === "historia_animada") {
-    row.title = (storyTema || "Historia animada").slice(0, 100);
+    row.title = (anim?.tema || "Historia animada").slice(0, 100);
   } else if (kind === "story_video") {
     row.title = (storyTema || storyGuion).slice(0, 100);
   }
@@ -223,8 +245,8 @@ export async function POST(req: Request) {
     : kind === "text_to_video" || kind === "story_video" || kind === "historia_animada" ? "text_to_video"
     : kind === "transform" ? "transform"
     : kind === "live" ? "record" : "download";
-  const payload = kind === "historia_animada"
-    ? { historia_animada: true, tema: storyTema, voice: storyVoice, seconds: Math.min(60, Math.max(15, storySeconds)), demo: Boolean(get("demo")) }
+  const payload = anim
+    ? anim
     : kind === "story_video"
     ? { story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds, series: storySeries, episode: storyEpisode, total_episodes: storyEpisodes, cta: storyCta }
     : kind === "text_to_video"

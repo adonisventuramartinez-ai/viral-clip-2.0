@@ -21,7 +21,8 @@ export async function POST(req: Request) {
   const payload = last?.[0]?.payload ?? {};
 
   await db.from("jobs").update({ status: "done" }).eq("source_id", id).in("status", ["queued", "running", "error"]);   // cierra los viejos
-  const { error } = await insertJob(db, { source_id: id, payload }, "download");
+  const { error } = await insertJob(db, { source_id: id, payload },
+    payload.historia_animada || payload.story_video || payload.text_to_video ? "text_to_video" : "download");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await db.from("sources").update({ status: "queued", error: null }).eq("id", id);
   return NextResponse.json({ ok: true });
