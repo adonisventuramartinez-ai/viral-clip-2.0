@@ -661,7 +661,7 @@ def _tts_retry(text, voice, mp3):
 
 
 # ----------------------------------------------------------------------------- proceso
-def build(plan, fmt, voice, work, st=None, alive=None):
+def build(plan, fmt, voice, work, st=None, alive=None, hf_opts=None):
     """Guion -> voz + escenas + subtítulos + MP4 final. Devuelve (ruta, palabras, duración)."""
     st = st or logx.Stages()
     alive = alive or (lambda: None)
@@ -698,15 +698,19 @@ def build(plan, fmt, voice, work, st=None, alive=None):
         cursor += d
         print(f"    escena {i + 1}/{len(scenes)}: {d:.1f}s · {sc['texto'][:34]}", flush=True)
 
-    # Tarjeta de gancho y de cierre con la paleta del formato (STORY_CARDS=0 las apaga).
-    cards = (os.environ.get("STORY_CARDS") or "1").strip().lower() in ("1", "true", "si", "sí", "yes")
+    # Tarjeta de gancho y de cierre con la paleta del formato (STORY_CARDS=0 o cards=false las apagan).
+    hf_opts = hf_opts or {}
+    cards = (hyperframes.enabled_for("STORY_CARDS", hf_opts.get("cards"), default=True)
+             if hyperframes is not None and hasattr(hyperframes, "enabled_for")
+             else (os.environ.get("STORY_CARDS") or "1").strip().lower() in ("1", "true", "si", "sí", "yes"))
     if cards and hyperframes is not None:
         st.begin("tarjetas")
+        preset = hf_opts.get("hf_preset") if isinstance(hf_opts.get("hf_preset"), str) else None
         hyperframes.wrap(segs, audio, words_all, title=plan.get("title") or "",
                          kicker=FORMATS[fmt]["kicker"], fmt=fmt,
                          foot_left=FORMATS[fmt]["label"],
                          foot_right=getattr(config, "WATERMARK_TEXT", "") or "Mira hasta el final",
-                         work=work)
+                         preset=preset, work=work)
 
     st.begin("montaje")
     listing = work / "video.txt"
@@ -780,7 +784,8 @@ def process(job):
 
         st.begin("voz y escenas")
         db.set_source(sid, status="clipping")
-        final, words_all, total = build(plan, fmt, voice, work, st=st, alive=alive)
+        final, words_all, total = build(plan, fmt, voice, work, st=st, alive=alive,
+                                        hf_opts={"cards": p.get("cards"), "hf_preset": p.get("hf_preset")})
         alive()
 
         st.begin("subida")

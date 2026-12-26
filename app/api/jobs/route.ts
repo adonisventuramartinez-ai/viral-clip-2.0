@@ -132,13 +132,33 @@ export async function POST(req: Request) {
   const storyEpisodes = Math.min(99, Math.max(1, Number(get("total_episodes") ?? get("episodes") ?? get("capitulos") ?? 1) || 1));
   const storyCta = kind === "story_video" ? String(get("cta") ?? "").trim().slice(0, 140) : "";
 
+  // Opciones opcionales de animación HyperFrames (HTML + GSAP -> MP4).
+  const HF_PRESETS = ["cinematic", "punchy", "minimal"];
+  const HF_CONTRASTS = ["dark", "light", "alternate"];
+  const hfCards = get("cards") === undefined ? true : flag(get("cards"));
+  const hfScenes = get("hf_scenes") === undefined ? true : flag(get("hf_scenes"));
+  const hfPresetRaw = String(get("hf_preset") ?? "").trim().toLowerCase();
+  const hfPreset = HF_PRESETS.includes(hfPresetRaw) ? hfPresetRaw : "";
+  const hfContrastRaw = String(get("hf_contrast") ?? "").trim().toLowerCase();
+  const hfContrast = HF_CONTRASTS.includes(hfContrastRaw) ? hfContrastRaw : "";
+  const hfStamp = typeof get("hf_stamp") === "string" ? String(get("hf_stamp")).trim().slice(0, 24) : "";
+  const hfOpts: Record<string, unknown> = {
+    cards: hfCards,
+    ...(hfPreset ? { hf_preset: hfPreset } : {}),
+    ...(hfContrast ? { hf_contrast: hfContrast } : {}),
+    ...(hfStamp ? { hf_stamp: hfStamp } : {}),
+  };
+
   // Explicativo animado: hook + pasos + CTA.
   const expl = kind === "explicativo" ? {
     explicativo: true,
     tema: String(get("tema") ?? "").trim().slice(0, 300),
     voice: storyVoice,
     steps: Math.min(5, Math.max(3, Number(get("steps")) || 4)),
+    cta: String(get("cta") ?? "").trim().slice(0, 80),
     demo: flag(get("demo")),
+    hf_scenes: hfScenes,
+    ...hfOpts,
   } : null;
 
   // Historias animadas: tiene sus propios límites (15-60 s).
@@ -150,6 +170,7 @@ export async function POST(req: Request) {
     seconds: Math.min(60, Math.max(15, Number(get("seconds")) || 30)),
     cta: String(get("cta") ?? "").trim().slice(0, 90),
     demo: flag(get("demo")),
+    ...hfOpts,
   } : null;
 
   const num = (v: unknown, d: number, lo: number, hi: number) => {
@@ -266,9 +287,9 @@ export async function POST(req: Request) {
   const payload = expl ? expl : anim
     ? anim
     : kind === "story_video"
-    ? { story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds, series: storySeries, episode: storyEpisode, total_episodes: storyEpisodes, cta: storyCta }
+    ? { story_video: true, tema: storyTema, guion: storyGuion, format: storyFormat, voice: storyVoice, seconds: storySeconds, series: storySeries, episode: storyEpisode, total_episodes: storyEpisodes, cta: storyCta, ...hfOpts }
     : kind === "text_to_video"
-    ? { prompt: promptIA, style: styleIA, music: musicIA, text_to_video: true, clips: 4, clip_seconds: 15, total_seconds: 60, brand_template: safeTpl }
+    ? { prompt: promptIA, style: styleIA, music: musicIA, text_to_video: true, clips: 4, clip_seconds: 15, total_seconds: 60, brand_template: safeTpl, ...hfOpts }
     : kind === "transform" ? { ...safe, transform: true, upload_path: storedPath, title }
     : safe;
   const { error: jobErr } = await insertJob(db, { source_id: source.id, payload }, jobType);

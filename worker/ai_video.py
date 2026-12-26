@@ -245,8 +245,8 @@ def _concat(paths, workdir):
     return out
 
 
-def _add_music(video, workdir):
-    total = config.IA_TOTAL_SECONDS
+def _add_music(video, workdir, total=None):
+    total = float(total or config.IA_TOTAL_SECONDS)
     fade_out = max(0, total - 3)
     out = workdir / "ia_music.mp4"
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", video.name]
@@ -277,9 +277,9 @@ def _add_music(video, workdir):
     return out
 
 
-def _force_duration(video, workdir):
-    """Seguridad: el MP4 entregado dura exactamente IA_TOTAL_SECONDS."""
-    total = config.IA_TOTAL_SECONDS
+def _force_duration(video, workdir, total=None):
+    """Seguridad: el MP4 entregado dura exactamente `total`."""
+    total = float(total or config.IA_TOTAL_SECONDS)
     out = workdir / "ia_final.mp4"
     _run(["ffmpeg", "-y", "-loglevel", "error", "-i", video.name, "-t", f"{total:.2f}",
           "-c", "copy", "-movflags", "+faststart", str(out)], workdir, "ajustar duración")
@@ -335,9 +335,28 @@ def process_text_to_video(job):
             db.set_source(sid, status="analyzing")
 
         st.begin("ensamblado")
+        card_audio = []
+        extra_dur = 0.0
+        try:
+            import hyperframes
+            if hyperframes.enabled_for("IA_CARDS", payload.get("cards"), default=True):
+                st.begin("tarjetas")
+                got_in, got_out = hyperframes.wrap(
+                    parts, card_audio, [],
+                    title=prompt[:80],
+                    fmt="ia",
+                    foot_left=f"Estilo {style}",
+                    foot_right="Hecho con IA",
+                    preset=payload.get("hf_preset") if isinstance(payload.get("hf_preset"), str) else None,
+                    work=work,
+                )
+                extra_dur = got_in + got_out
+        except Exception as e:  # noqa: BLE001
+            print(f"  IA: sigo sin tarjetas HyperFrames ({str(e)[:120]})", flush=True)
         joined = _concat(parts, work)
-        with_music = _add_music(joined, work) if music else joined
-        final = _force_duration(with_music, work)
+        target_dur = total + extra_dur
+        with_music = _add_music(joined, work, total=target_dur) if music else joined
+        final = _force_duration(with_music, work, total=target_dur)
         alive()
 
         st.begin("subida")

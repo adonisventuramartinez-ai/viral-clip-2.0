@@ -116,6 +116,8 @@ export default function CrearIA() {
   const [episode, setEpisode] = useState(1);
   const [totalEpisodes, setTotalEpisodes] = useState(1);
   const [cta, setCta] = useState("Sigue para la próxima parte");
+  const [hfCards, setHfCards] = useState(true);
+  const [hfPreset, setHfPreset] = useState<"cinematic" | "punchy" | "minimal">("cinematic");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -136,7 +138,11 @@ export default function CrearIA() {
       const res = await fetch("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "story_video", tema, guion, format: fmt, voice, seconds, serie, episode, total_episodes: totalEpisodes, cta }),
+        body: JSON.stringify({
+          kind: "story_video", tema, guion, format: fmt, voice, seconds,
+          serie, episode, total_episodes: totalEpisodes, cta,
+          cards: hfCards, hf_preset: hfPreset,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (data.demo) { setMsg({ ok: true, text: data.message }); setBusy(false); return; }
@@ -156,7 +162,10 @@ export default function CrearIA() {
       const res = await fetch("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "text_to_video", prompt: promptIA, style: styleIA, music: true }),
+        body: JSON.stringify({
+          kind: "text_to_video", prompt: promptIA, style: styleIA, music: true,
+          cards: hfCards, hf_preset: hfPreset,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (data.demo) { setMsgIA({ ok: true, text: data.message }); setBusyIA(false); return; }
@@ -282,6 +291,24 @@ export default function CrearIA() {
               <option value={75}>75 s</option>
               <option value={90}>90 s</option>
             </select>
+          </div>
+        </div>
+
+        <div style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 14, marginTop: 18 }}>
+          <b style={{ display: "block", marginBottom: 10 }}>Animación HyperFrames (HTML + GSAP)</b>
+          <div className="row" style={{ gridTemplateColumns: "1fr 1fr", alignItems: "end" }}>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", margin: 0 }}>
+              <input type="checkbox" checked={hfCards} onChange={(e) => setHfCards(e.target.checked)} style={{ width: "auto" }} />
+              <span>Tarjetas animadas (gancho + cierre)</span>
+            </label>
+            <div>
+              <label htmlFor="hfPreset">Ritmo de animación</label>
+              <select id="hfPreset" value={hfPreset} onChange={(e) => setHfPreset(e.target.value as "cinematic" | "punchy" | "minimal")}>
+                <option value="cinematic">Cinematográfico (blur suave + barrido)</option>
+                <option value="punchy">Impacto viral (spring rápido)</option>
+                <option value="minimal">Minimal (limpio y rápido)</option>
+              </select>
+            </div>
           </div>
         </div>
 

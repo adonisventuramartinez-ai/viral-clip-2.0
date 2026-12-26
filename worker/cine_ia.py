@@ -338,7 +338,7 @@ def _prefetch(plan, scenes, work, durs, log=print, fmt="cine"):
     return len(fails) < len(pending)
 
 
-def build(plan, voice, work, st=None, alive=None, fmt="cine"):
+def build(plan, voice, work, st=None, alive=None, fmt="cine", hf_opts=None):
     style = style_of(fmt)
     grade = style["grade"]
     st = st or logx.Stages()
@@ -398,10 +398,13 @@ def build(plan, voice, work, st=None, alive=None, fmt="cine"):
         print(f"    escena {i + 1}/{len(scenes)}: {d:.1f}s · {shots} cortes ({mode})", flush=True)
 
     # 4) tarjetas animadas (HyperFrames: HTML+GSAP -> MP4) al inicio y al cierre
-    if (os.environ.get("CINE_CARDS") or "1").strip().lower() not in ("0", "off", "no", "false"):
+    hf_opts = hf_opts or {}
+    if hyperframes.enabled_for("CINE_CARDS", hf_opts.get("cards"), default=True):
         st.begin("tarjetas")
+        preset = hf_opts.get("hf_preset") if isinstance(hf_opts.get("hf_preset"), str) else None
         hyperframes.wrap(segs, audio, words_all, title=plan.get("title") or "",
-                         fmt=style["card_fmt"], foot_left=style["label"], work=work, log=print)
+                         fmt=style["card_fmt"], foot_left=style["label"],
+                         preset=preset, work=work, log=print)
 
     st.begin("montaje")
     listing = work / "video.txt"
@@ -471,7 +474,8 @@ def process(job):
 
         st.begin("video IA")
         db.set_source(sid, status="clipping")
-        final, words_all, total = build(plan, voice, work, st=st, alive=alive, fmt=fmt)
+        final, words_all, total = build(plan, voice, work, st=st, alive=alive, fmt=fmt,
+                                        hf_opts={"cards": p.get("cards"), "hf_preset": p.get("hf_preset")})
         alive()
 
         st.begin("subida")

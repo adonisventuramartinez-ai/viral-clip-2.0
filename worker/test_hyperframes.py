@@ -54,6 +54,42 @@ for fmt in storyvideo.FORMATS:
     check(f"cta look {fmt}", hf.THEMES[fmt]["cta_look"] in hf.LOOKS)
 check("historia usa tinta oscura", "#22303c" in hf._html({**spec, "fmt": "historia"}))
 check("ciencia usa cian", "#39e6ff" in hf._html({**spec, "fmt": "ciencia"}))
+for fmt in ("explicativo", "historia_animada", "ia"):
+    check(f"tema nuevo {fmt}", fmt in hf.THEMES)
+    check(f"look nuevo {fmt}", hf.THEMES[fmt]["look"] in hf.LOOKS)
+    check(f"cta look nuevo {fmt}", hf.THEMES[fmt]["cta_look"] in hf.LOOKS)
+
+# ---- presets y control por trabajo / env
+for preset in ("cinematic", "punchy", "minimal"):
+    check(f"preset {preset}", preset in hf.PRESETS and hf.normalize_preset(preset) == preset)
+check("preset inválido vuelve a cinematic", hf.normalize_preset("inexistente") == "cinematic")
+check("enabled_for respeta payload False", hf.enabled_for("NO_EXISTE_ENV", False) is False)
+check("enabled_for respeta payload True", hf.enabled_for("NO_EXISTE_ENV", True) is True)
+
+# ---- nuevas plantillas: step (oscuro/claro + sello), stat y scene
+step_dark = hf._step_html({"n": 2, "total": 4, "titulo": "Escribe <el> gancho", "texto": "Primera frase viral",
+                           "fmt": "explicativo", "dur": 4.2, "stamp": "GRATIS", "light": False})
+for needle in ('data-composition-id="main"', 'window.__timelines["main"]', "PASO 2", "GRATIS", "Escribe &lt;el&gt; gancho", "#ring-arc"):
+    check(f"step oscuro trae {needle}", needle in step_dark)
+step_light = hf._step_html({"n": 2, "total": 4, "titulo": "Contraste claro", "texto": "Limpio", "fmt": "explicativo", "light": True})
+check("step claro usa fondo blanco y texto oscuro", "rgba(255,255,255,.96)" in step_light and "#0f172a" in step_light and "badge_ink" not in step_light)
+
+stat_doc = hf._stat_html({"headline": "Más retención", "value": 85, "suffix": "%", "subtext": "en 3 s", "fmt": "dinero"})
+check("stat trae contador animado", "tl.to(c," in stat_doc and "Más retención" in stat_doc and '"%"' in stat_doc)
+
+scene_doc = hf._scene_html({"text": "Escena animada", "badge": "IA", "fmt": "ia", "dur": 3.5, "seed": 1})
+check("scene trae movimiento y badge", "Escena animada" in scene_doc and "IA" in scene_doc and 'window.__timelines["main"]' in scene_doc)
+
+# ---- desplazamiento de subtítulos
+ws = [{"w": "hola", "start": 0.5, "end": 1.0}]
+hf.shift_word_times(ws, 2.5)
+check("shift_word_times desplaza inicio y fin", abs(ws[0]["start"] - 3.0) < 1e-6 and abs(ws[0]["end"] - 3.5) < 1e-6)
+
+# ---- hoja de estilo (reglas/estilo.md)
+import estilo_studio  # noqa: E402
+st_cfg = estilo_studio.load_style()
+check("estilo_studio devuelve preset válido", st_cfg["preset"] in hf.PRESETS)
+check("estilo_studio resuelve override", estilo_studio.resolve_style({"hf_preset": "minimal", "hf_contrast": "light", "hf_stamp": "NUEVO"})["contrast"] == "light")
 
 # ---- extras: no revienta aunque falten modelos
 import extras  # noqa: E402

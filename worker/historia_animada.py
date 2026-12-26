@@ -21,9 +21,16 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 import config
 import db
+import estilo_studio
+import extras
 import jobq
 import logx
 from storyvideo import Cancelled, _ass_time, _dur, _tts_retry
+
+try:
+    import hyperframes
+except Exception:  # noqa: BLE001
+    hyperframes = None
 
 W, H, FPS = 1080, 1920, 30
 BG_W, BG_H = 1242, 2208                       # margen del 15% para mover la cámara
@@ -643,10 +650,12 @@ def make_sfx(path, total, scene_starts, rate=48000):
         f.writeframes((np.clip(out, -1, 1) * 32767).astype("<i2").tobytes())
 
 
-def build(plan, voice, work, cta=DEFAULT_CTA, st=None, alive=None):
-    """Guion -> voz + escenas + subtítulos + MP4 final. Devuelve (ruta, palabras, duración)."""
+def build(plan, voice, work, cta=DEFAULT_CTA, st=None, alive=None, hf_opts=None):
+    """Guion -> voz + escenas + tarjetas HyperFrames (si aplica) + subtítulos + MP4 final."""
     st = st or logx.Stages()
     alive = alive or (lambda: None)
+    hf_opts = hf_opts or {}
+    style_cfg = estilo_studio.resolve_style(hf_opts, fallback_preset="cinematic")
     scenes = [dict(s) for s in plan["scenes"]]
     cta = _clean(cta, 90) or DEFAULT_CTA
     last = scenes[-1]
@@ -675,6 +684,38 @@ def build(plan, voice, work, cta=DEFAULT_CTA, st=None, alive=None):
         cursor += seconds
         print(f"    escena {i + 1}/{len(scenes)}: {seconds:.1f}s · {sc['narracion'][:40]}", flush=True)
 
+    # Tarjetas HyperFrames de gancho y cierre (HISTORIA_CARDS=0 o cards=false las apagan).
+    use_cards = (hyperframes is not None and hyperframes.enabled_for("HISTORIA_CARDS", hf_opts.get("cards"), default=True))
+    if use_cards:
+        st.begin("tarjetas")
+        got_in, got_out = hyperframes.wrap(
+            segs, audio, words_all,
+            title=plan.get("hook") or plan.get("title") or "",
+            kicker="HISTORIA ANIMADA",
+            fmt="historia_animada",
+            foot_left="Historia animada",
+            foot_right=getattr(config, "WATERMARK_TEXT", "") or "Mira hasta el final",
+            cta=cta,
+            intro_dur=style_cfg["intro_dur"],
+            outro_dur=style_cfg["outro_dur"],
+            preset=style_cfg["preset"],
+            work=work,
+        )
+        if got_in > 0:
+            starts = [0.0] + [t + got_in for t in starts]
+            if cta_start is not None:
+                cta_start += got_in
+            cursor += got_in
+        if got_out > 0:
+            cursor += got_out
+        # Normalizar silencios MP3 de HyperFrames a WAV 48kHz estéreo para que concat no mezcle codecs
+        for idx, a in enumerate(audio):
+            if a.suffix.lower() != ".wav":
+                wav_path = work / f"{a.stem}.wav"
+                _run(["ffmpeg", "-y", "-loglevel", "error", "-i", a.name,
+                      "-ar", "48000", "-ac", "2", wav_path.name], work)
+                audio[idx] = wav_path
+
     st.begin("montaje")
     (work / "video.txt").write_text("".join(f"file '{s.name}'\n" for s in segs), encoding="utf-8")
     (work / "audio.txt").write_text("".join(f"file '{a.name}'\n" for a in audio), encoding="utf-8")
@@ -693,6 +734,7 @@ def build(plan, voice, work, cta=DEFAULT_CTA, st=None, alive=None):
           "-c:v", "libx264", "-preset", config.CLIP_PRESET, "-crf", "20", "-pix_fmt", "yuv420p",
           "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-t", f"{cursor:.3f}", "-movflags", "+faststart",
           final.name], work, timeout=1800)
+    extras.qa_report(final)
     return final, words_all, cursor
 
 
@@ -732,7 +774,10 @@ def process(job):
         print(f"  Historia animada: {len(plan['scenes'])} escenas · voz {voice}", flush=True)
 
         db.set_source(sid, status="clipping")
-        final, words_all, total = build(plan, voice, work, cta=cta, st=st, alive=alive)
+        final, words_all, total = build(
+            plan, voice, work, cta=cta, st=st, alive=alive,
+            hf_opts={"cards": p.get("cards"), "hf_preset": p.get("hf_preset"), "hf_contrast": p.get("hf_contrast")},
+        )
         alive()
 
         st.begin("subida")
