@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Fmt = "misterio" | "historia" | "ciencia" | "dinero" | "3d" | "cine" | "pixar";
 
@@ -238,6 +238,28 @@ export default function CrearIA() {
           Con esto la IA escribe el guion completo: gancho, desarrollo, giro y cierre.
         </small>
 
+        <div style={{ display:"flex", gap:8, marginTop:10, flexWrap:"wrap" }}>
+          <button type="button" className="btn ghost" onClick={generarIdeas} disabled={loadingIdeas || tema.trim().length < 4}>
+            {loadingIdeas ? "Generando ideas..." : "Generar 3 guiones (elegir 1)"}
+          </button>
+          <button type="button" className="btn ghost" onClick={() => { setEpisode((e)=>Math.min(99,e+1)); setMsg({ok:true,text:Listo: episodio . Cambia el tema/guion y genera.}); }}>
+            Siguiente parte (+1)
+          </button>
+        </div>
+        {ideas.length > 0 && (
+          <div style={{ marginTop: 12, display:"grid", gap:10 }}>
+            {ideas.map((op, i) => (
+              <div key={i} className="card" style={{ padding:12 }}>
+                <div style={{ fontWeight:700, marginBottom:6 }}>{i+1}. {op.title}</div>
+                <div className="muted" style={{ fontSize:13, marginBottom:8 }}><b>Hook:</b> {op.hook}</div>
+                <div className="muted" style={{ fontSize:13, marginBottom:8 }}>{op.guion.slice(0,180)}...</div>
+                <button type="button" className="btn primary" onClick={() => { setGuion(op.guion); setCta(op.cta || cta); if (["misterio","historia","ciencia","dinero","3d"].includes(op.format)) setFmt(op.format as Fmt); setMsg({ok:true,text:Guion  seleccionado. Revisa y dale Generar.}); window.scrollTo({top:0,behavior:"smooth"}); }}>
+                  Usar este guion
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <label htmlFor="guion" style={{ marginTop: 18 }}>Guion propio (opcional)</label>
         <textarea
           id="guion"
