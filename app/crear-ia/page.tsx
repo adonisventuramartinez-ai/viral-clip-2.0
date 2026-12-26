@@ -179,13 +179,24 @@ export default function CrearIA() {
 
   const activo = FORMATS.find((f) => f.id === fmt)!;
 
-  return (
+    return (
     <>
-      <h1>Crear con IA</h1>
-      <p className="sub">
-        Elige un formato, escribe el tema (o pega el guion) y el worker arma el short vertical de{" "}
-        <b>1080×1920</b> con <b>gancho al inicio</b>, voz, escenas y subtítulos palabra por palabra.
-      </p>
+      <div className="hero-pro">
+        <div className="eyebrow">Crear videos 3D / historias / explicativos</div>
+        <h1>Crear con IA (modo pro)</h1>
+        <p>Convierte un tema en un video vertical listo para publicar: guion, voz, escenas, subt?tulos, CTA y serie por cap?tulos.</p>
+        <div className="toolbar" style={{marginTop:12}}>
+          <span className="badge">3D / Cine / Historia</span>
+          <span className="badge green">Guion autom?tico</span>
+          <span className="badge orange">Serie + CTA</span>
+        </div>
+      </div>
+      <div className="stepper">
+        <div className="step"><div className="n">1</div><div className="t">Tema</div><div className="d">Escribe la idea o hook.</div></div>
+        <div className="step"><div className="n">2</div><div className="t">Guion</div><div className="d">Genera 3 opciones y elige.</div></div>
+        <div className="step"><div className="n">3</div><div className="t">Formato</div><div className="d">3D, historia, cine, etc.</div></div>
+        <div className="step"><div className="n">4</div><div className="t">Publicar</div><div className="d">Render + kit de publicaci?n.</div></div>
+      </div>
       <p className="sub" style={{ marginTop: -6 }}>
         Todos los formatos abren con una <b>tarjeta de gancho animada</b> y cierran con una
         <b> tarjeta final</b>, cada uno con su propia paleta. No hay que activar nada.
